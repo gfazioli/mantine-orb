@@ -45,6 +45,12 @@ It requires **Mantine 9.x** and **React 19**.
 - ♿ **Accessible**: silent by default, `labels` for a screen reader, one still picture for each state with reduced motion
 - 🧩 **Styles API** and **TypeScript** support, like every Mantine component
 
+## Video tutorial
+
+[![Add an orb to your voice assistant | Mantine Extensions Tutorial 28](https://i.ytimg.com/vi/UyVJ8I4_5yc/maxresdefault.jpg)](https://www.youtube.com/watch?v=UyVJ8I4_5yc)
+
+**Add an orb to your voice assistant** (2:30): install Orb, put it on the page of a voice assistant that helps people bake bread, give it the state so that a ring, an arc and waves tell what the assistant is doing, make it follow the microphone and then the spoken answer with useAudioLevel, turn it into the button to talk, held or pressed once, throw a question away with Escape, and change its figure and its colors. More in the [Mantine Extensions Tutorials](https://www.youtube.com/playlist?list=PLdYqZHmBU1Bk) playlist.
+
 ## Installation
 
 ```sh
