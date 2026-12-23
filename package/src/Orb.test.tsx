@@ -7,10 +7,18 @@ import { Orb, type OrbButtonProps, type OrbLevel, type OrbProps } from './index'
 class PointerEventMock extends MouseEvent {
   pointerId: number;
   isPrimary: boolean;
+  pointerType: string;
+  pressure: number;
+  width: number;
+  height: number;
   constructor(type: string, init: PointerEventInit = {}) {
     super(type, init);
     this.pointerId = init.pointerId ?? 1;
     this.isPrimary = init.isPrimary ?? true;
+    this.pointerType = init.pointerType ?? 'mouse';
+    this.pressure = init.pressure ?? 0.5;
+    this.width = init.width ?? 1;
+    this.height = init.height ?? 1;
   }
 }
 window.PointerEvent ??= PointerEventMock as unknown as typeof PointerEvent;
@@ -279,11 +287,12 @@ describe('Orb.Button', () => {
   const said = () => changes.mock.calls.map((call) => call.join(' '));
   const pressed = () => button().getAttribute('aria-pressed') === 'true';
 
+  /** The click of a real press has a `detail` of 1. */
   const press = (ms: number) => {
     fireEvent.pointerDown(button());
     wait(ms);
     fireEvent.pointerUp(button());
-    fireEvent.click(button());
+    fireEvent.click(button(), { detail: 1 });
   };
   const space = (ms: number) => {
     const down = fireEvent.keyDown(button(), { key: ' ' });
@@ -292,10 +301,7 @@ describe('Orb.Button', () => {
     return { down, up };
   };
   /** What Enter, a screen reader and a voice command send: a click and nothing before it. */
-  const click = () => {
-    wait(1000);
-    fireEvent.click(button());
-  };
+  const click = () => fireEvent.click(button(), { detail: 0 });
 
   beforeEach(() => changes.mockClear());
 
@@ -452,6 +458,10 @@ describe('Orb.Button', () => {
     fireEvent.pointerDown(button(), { button: 2 });
     fireEvent.pointerDown(button(), { isPrimary: false });
     expect(said()).toEqual([]);
+    fireEvent.pointerDown(button());
+    fireEvent.pointerUp(button(), { isPrimary: false });
+    fireEvent.pointerCancel(button(), { isPrimary: false });
+    expect(said()).toEqual(['true pointer']);
   });
 
   it('opens no menu while it is held', () => {
@@ -468,6 +478,47 @@ describe('Orb.Button', () => {
     expect(button()).toBeDisabled();
     expect(root()).toHaveAttribute('data-frozen');
     expect(variable('--orb-color-1')).toBe('var(--mantine-color-gray-7)');
+  });
+
+  it('takes no press while it is disabled', () => {
+    talk({ disabled: true });
+    press(100);
+    press(450);
+    expect(said()).toEqual([]);
+  });
+
+  it('answers to Enter right after a press', () => {
+    talk();
+    press(100);
+    click();
+    expect(said()).toEqual(['true pointer', 'true latch', 'false toggle']);
+  });
+
+  it.each([
+    ['VoiceOver on iOS', 'iPhone', { width: 0, height: 0, pointerType: 'touch' }],
+    ['TalkBack', 'Android', { width: 1, height: 1, pointerType: 'mouse', pressure: 0 }],
+  ])('opens and closes with the double tap of %s, where others hold', (_name, agent, tap) => {
+    const userAgent = jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent);
+    talk({ mode: 'hold' });
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.pointerDown(button(), tap);
+      fireEvent.pointerUp(button(), tap);
+      fireEvent.click(button(), { detail: 1 });
+    }
+    expect(said()).toEqual(['true toggle', 'false toggle']);
+    userAgent.mockRestore();
+  });
+
+  it('keeps Escape from a dialog around it only while it is on', () => {
+    talk();
+    expect(button()).not.toHaveAttribute('data-mantine-stop-propagation');
+    press(100);
+    expect(button()).toHaveAttribute('data-mantine-stop-propagation', 'true');
+  });
+
+  it('can have the focus in Safari too, where Escape would miss it', () => {
+    talk();
+    expect(button()).toHaveAttribute('tabindex', '0');
   });
 
   it('says nothing when it mounts disabled', () => {
@@ -507,9 +558,31 @@ describe('Orb.Button', () => {
       wait(400);
       act(() => stop());
       fireEvent.pointerUp(button());
-      fireEvent.click(button());
+      fireEvent.click(button(), { detail: 1 });
       expect(said()).toEqual(['true pointer']);
       expect(pressed()).toBe(false);
+    });
+
+    it.each([
+      ['hold', 150, 'false release'],
+      ['auto', 150, 'true latch'],
+      ['auto', 400, 'false release'],
+    ] as const)(
+      'tells the end of a press that the app has not answered yet, in %s after %d ms',
+      (mode, ms, last) => {
+        talk({ mode, pressed: false });
+        press(ms);
+        expect(said()).toEqual(['true pointer', last]);
+      }
+    );
+
+    it('can be left and cancelled before the app answers', () => {
+      talk({ pressed: false });
+      fireEvent.pointerDown(button());
+      fireEvent.blur(button());
+      fireEvent.pointerDown(button());
+      fireEvent.keyDown(button(), { key: 'Escape' });
+      expect(said()).toEqual(['true pointer', 'false blur', 'true pointer', 'false cancel']);
     });
   });
 

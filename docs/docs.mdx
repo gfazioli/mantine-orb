@@ -150,6 +150,8 @@ The hook takes a `MediaStream`, an `<audio>` or `<video>` element, a ref to one,
 
 `onPressedChange` also tells why. `cancel` means that the words should be thrown away: Escape, a gesture that the browser took over, or a button disabled halfway. Every other ending means that they should be sent.
 
+With a `pressed` of your own, the end of a press is told even while `pressed` is still `false`: the permission for the microphone may come after the finger is gone.
+
 <Table striped withTableBorder withColumnBorders verticalSpacing="sm" my="md">
   <Table.Thead>
     <Table.Tr>
@@ -192,6 +194,8 @@ The button is `listening` while it is on and `idle` while it is off. Set `state`
 ## Colors
 
 Each state has a palette, and `colors` replaces it with one, two or three colors: deep, main and light. With one color the other two are mixed from it, with two the main one is their mix. A color of the theme without a shade is its shade 5, the brightest that keeps its hue.
+
+A CSS variable works too. The orb reads its value when it mounts, when its own props, class or style change, and when the color scheme does: not when only the CSS around it changes.
 
 <Demo data={demos.colors} />
 

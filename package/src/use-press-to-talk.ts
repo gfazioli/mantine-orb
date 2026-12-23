@@ -41,7 +41,19 @@ interface Hold {
   by: 'pointer' | 'keyboard';
   /** The press found the talk open: letting go ends it */
   ends: boolean;
+  /** The app has shown it as pressed. Until then it may still be asking for the microphone. */
+  granted: boolean;
   since: number;
+}
+
+/**
+ * A double tap in VoiceOver on iOS or in TalkBack sends a press too, over before anybody could talk:
+ * the click that follows it is the one to answer. The signs are those that React Aria looks for.
+ */
+function isScreenReaderTap({ width, height, pressure, pointerType }: PointerEvent) {
+  return /android/i.test(navigator.userAgent)
+    ? pointerType === 'mouse' && width === 1 && height === 1 && pressure === 0
+    : width === 0 && height === 0;
 }
 
 interface UsePressToTalkOptions {
@@ -66,10 +78,13 @@ export function usePressToTalk({
     onChange: onPressedChange as ((pressed: boolean, ...payload: any[]) => void) | undefined,
   });
   const hold = useRef<Hold | null>(null);
-  const lastPointer = useRef(-Infinity);
+  const pointer = useRef({ down: false, at: -Infinity });
   // Two events may come before the next render, so the handlers read this, not `value`.
   const on = useRef(value);
   on.current = value;
+  if (hold.current && value) {
+    hold.current.granted = true;
+  }
 
   // `hold` and `on` are refs, and an app that refuses a change renders nothing: this renders.
   const [, render] = useReducer((count: number) => count + 1, 0);
@@ -79,6 +94,9 @@ export function usePressToTalk({
     setValue(next, reason);
     render();
   };
+
+  /** On, or asked for by the press in progress and not answered yet: its end must be told too. */
+  const isTalking = () => on.current || hold.current?.granted === false;
 
   const letGo = () => {
     const last = hold.current;
@@ -91,7 +109,7 @@ export function usePressToTalk({
     if (hold.current) {
       return;
     }
-    hold.current = { by, ends: on.current, since: performance.now() };
+    hold.current = { by, ends: on.current, granted: on.current, since: performance.now() };
     render();
     if (!on.current) {
       set(true, by);
@@ -102,8 +120,9 @@ export function usePressToTalk({
     if (hold.current?.by !== by) {
       return;
     }
+    const talking = isTalking();
     const { ends, since } = letGo()!;
-    if (!on.current) {
+    if (!talking) {
       return; // the app ended the talk meanwhile
     }
     if (ends) {
@@ -116,8 +135,9 @@ export function usePressToTalk({
   };
 
   const end = (reason: 'blur' | 'cancel') => {
+    const talking = isTalking();
     letGo();
-    if (on.current) {
+    if (talking) {
       set(false, reason);
     }
   };
@@ -144,24 +164,30 @@ export function usePressToTalk({
     held: hold.current !== null,
     handlers: {
       onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
-        if (event.button !== 0 || !event.isPrimary) {
+        if (event.button !== 0 || !event.isPrimary || isScreenReaderTap(event)) {
           return;
         }
-        lastPointer.current = performance.now();
+        // React keeps the mouse events of a disabled button to itself, but not these.
+        if (event.currentTarget.matches(':disabled')) {
+          return;
+        }
+        pointer.current = { down: true, at: performance.now() };
         if (mode !== 'toggle') {
           // Sliding off the button keeps talking.
           event.currentTarget.setPointerCapture?.(event.pointerId);
           down('pointer');
         }
       },
-      onPointerUp: () => {
-        lastPointer.current = performance.now();
-        up('pointer');
+      onPointerUp: (event: PointerEvent) => {
+        if (event.isPrimary && pointer.current.down) {
+          pointer.current = { down: false, at: performance.now() };
+          up('pointer');
+        }
       },
-      onPointerCancel: () => hold.current && end('cancel'),
+      onPointerCancel: (event: PointerEvent) => event.isPrimary && hold.current && end('cancel'),
       onContextMenu: (event: MouseEvent) => hold.current && event.preventDefault(),
       onKeyDown: (event: KeyboardEvent) => {
-        if (event.key === 'Escape' && on.current) {
+        if (event.key === 'Escape' && isTalking()) {
           event.stopPropagation();
           end('cancel');
         } else if (event.key === 'Enter' && event.repeat) {
@@ -180,8 +206,10 @@ export function usePressToTalk({
         }
       },
       // Enter, a screen reader and a voice command arrive as a click with no press of ours before it.
-      onClick: () => {
-        if (mode === 'toggle' || performance.now() - lastPointer.current > OWN_CLICK) {
+      // `detail` counts the presses of a click: 0 is nobody's, even right after one of ours.
+      onClick: (event: MouseEvent) => {
+        const ours = event.detail > 0 && performance.now() - pointer.current.at < OWN_CLICK;
+        if (mode === 'toggle' || !ours) {
           set(!on.current, 'toggle');
         }
       },

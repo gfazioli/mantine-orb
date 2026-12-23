@@ -31,19 +31,27 @@ class FakeNode {
 
 const taken = new WeakSet<object>();
 
-class FakeContext {
+class FakeContext extends EventTarget {
   state = 'suspended';
   destination = { name: 'speakers' };
   sources: FakeNode[] = [];
   analysers: FakeAnalyser[] = [];
   constructor() {
+    super();
     contexts.push(this);
+  }
+  change(state: string) {
+    if (state !== this.state && this.state !== 'closed') {
+      this.state = state;
+      this.dispatchEvent(new Event('statechange'));
+    }
   }
   resume = jest.fn(async () => {
     if (!allowed) {
       return new Promise<void>(() => {});
     }
-    this.state = 'running';
+    await null; // the event of a real context never comes before `resume` returns
+    this.change('running');
   });
   close = jest.fn(async () => {
     this.state = 'closed';
@@ -182,6 +190,16 @@ describe('AudioLevelMeter', () => {
     stopA();
     expect(cancel).not.toHaveBeenCalled();
     stopB();
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    // The same function twice runs one loop, and each call has its own end.
+    request.mockClear();
+    const same = () => {};
+    const stops = [meter.subscribe(same), meter.subscribe(same)];
+    expect(request).toHaveBeenCalledTimes(1);
+    stops[0]();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    stops[1]();
     expect(cancel).toHaveBeenCalledWith(7);
   });
 });
@@ -204,6 +222,22 @@ describe('useAudioLevel', () => {
     expect(context.close).toHaveBeenCalled();
     now += 5000;
     expect(result.current.level.get()).toBe(0);
+  });
+
+  it('says so when the system stops the sound, and goes on at the next press', async () => {
+    const stream = createStream();
+    const { result, unmount } = renderHook(() => useAudioLevel(stream));
+    await settle();
+    act(() => contexts[0].change('interrupted'));
+    expect(result.current.status).toBe('suspended');
+    document.dispatchEvent(new Event('pointerdown'));
+    await settle();
+    expect(result.current.status).toBe('running');
+
+    unmount();
+    contexts[0].resume.mockClear();
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(contexts[0].resume).not.toHaveBeenCalled();
   });
 
   it('warns about a stream with no audio track', () => {
@@ -233,6 +267,14 @@ describe('useAudioLevel', () => {
     context.analysers[1].amplitude = LOUD;
     now += 1000;
     expect(second.result.current.level.get()).toBeCloseTo(1, 5);
+  });
+
+  it('serves two hooks that wait for the same element', async () => {
+    const audio = createAudio(`${window.location.origin}/voice.mp3`);
+    const { result } = renderHook(() => [useAudioLevel(audio), useAudioLevel(audio)]);
+    await settle();
+    expect(result.current.map(({ status }) => status)).toEqual(['running', 'running']);
+    expect(contexts.filter((context) => context.state !== 'closed')).toHaveLength(1);
   });
 
   it('works in StrictMode', async () => {

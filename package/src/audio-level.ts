@@ -26,7 +26,7 @@ export interface OrbLevel {
 
 /**
  * - `idle`: nothing to measure yet, or an element that has not played
- * - `suspended`: the browser wants a press or a key before the page may use sound
+ * - `suspended`: the page may not use sound yet, or the system stopped it: a press or a key resumes it
  * - `running`: the level is live
  * - `error`: see `error`
  */
@@ -78,29 +78,33 @@ function createContext(): AudioContext | null {
   return Context ? new Context() : null;
 }
 
-/** Calls `onRunning` once the context runs: at once where the page may play sound, or at the next press. */
-function whenRunning(context: AudioContext, onRunning: () => void): () => void {
-  let done = false;
-
-  const check = () => {
-    if (!done && context.state === 'running') {
-      stop();
-      onRunning();
-    }
-  };
+/**
+ * Tells when the context starts to run and when the system stops it, as a call does on iOS. While it
+ * does not run, every press asks again: it may be the one that lets the page use sound.
+ */
+function watch(context: AudioContext, onChange: (running: boolean) => void): () => void {
   const resume = () => {
-    context.resume().then(check, () => {});
+    context.resume().catch(() => {});
   };
-  const stop = () => {
-    done = true;
-    document.removeEventListener('pointerdown', resume, true);
-    document.removeEventListener('keydown', resume, true);
+  const askOnPress = (ask: boolean) =>
+    ['pointerdown', 'keydown'].forEach((type) =>
+      ask
+        ? document.addEventListener(type, resume, true)
+        : document.removeEventListener(type, resume, true)
+    );
+  const check = () => {
+    const running = context.state === 'running';
+    askOnPress(!running);
+    onChange(running);
   };
 
-  document.addEventListener('pointerdown', resume, true);
-  document.addEventListener('keydown', resume, true);
+  context.addEventListener('statechange', check);
+  askOnPress(true);
   resume();
-  return stop;
+  return () => {
+    context.removeEventListener('statechange', check);
+    askOnPress(false);
+  };
 }
 
 /** A cross-origin element without CORS falls silent as soon as Web Audio takes it. */
@@ -179,7 +183,8 @@ export class AudioLevelMeter implements OrbLevel {
   };
 
   subscribe = (listener: (level: number) => void): (() => void) => {
-    this.listeners.add(listener);
+    const notify = (level: number) => listener(level); // the same listener twice is two
+    this.listeners.add(notify);
     if (this.listeners.size === 1) {
       let last = NaN;
       const tick = () => {
@@ -187,13 +192,13 @@ export class AudioLevelMeter implements OrbLevel {
         const level = this.get();
         if (level !== last) {
           last = level;
-          this.listeners.forEach((notify) => notify(level));
+          this.listeners.forEach((tell) => tell(level));
         }
       };
       this.frame = requestAnimationFrame(tick);
     }
     return () => {
-      this.listeners.delete(listener);
+      this.listeners.delete(notify);
       if (this.listeners.size === 0) {
         cancelAnimationFrame(this.frame);
       }
@@ -257,9 +262,11 @@ export class AudioLevelMeter implements OrbLevel {
     }
     const stopListening = this.listen(context, context.createMediaStreamSource(stream));
     this.onStatus('suspended', null);
-    const stopWaiting = whenRunning(context, () => this.onStatus('running', null));
+    const stopWatching = watch(context, (running) =>
+      this.onStatus(running ? 'running' : 'suspended', null)
+    );
     return () => {
-      stopWaiting();
+      stopWatching();
       stopListening();
       context.close().catch(() => {});
     };
@@ -276,6 +283,13 @@ export class AudioLevelMeter implements OrbLevel {
     };
 
     const take = (context: AudioContext) => {
+      const taken = elementGraphs.get(element);
+      if (taken) {
+        // Another hook on this element was waiting for the same press.
+        context.close().catch(() => {});
+        open(taken);
+        return;
+      }
       try {
         const source = context.createMediaElementSource(element);
         source.connect(context.destination);
@@ -312,9 +326,14 @@ export class AudioLevelMeter implements OrbLevel {
       }
       connected = true;
       this.onStatus('suspended', null);
-      const stopWaiting = whenRunning(context, () => take(context));
+      const stopWatching = watch(context, (running) => {
+        if (running) {
+          stopWatching();
+          take(context);
+        }
+      });
       stop = () => {
-        stopWaiting();
+        stopWatching();
         context.close().catch(() => {});
       };
     };

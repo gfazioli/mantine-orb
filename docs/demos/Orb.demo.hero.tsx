@@ -58,51 +58,74 @@ function Meter({ level }: { level: { get: () => number } }) {
   );
 }
 
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
 function Demo() {
   const still = useReducedMotion();
   const [state, setState] = useState<OrbState>('idle');
   const [playing, setPlaying] = useState(true);
   const [said, setSaid] = useState(0);
+  const [open, setOpen] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [problem, setProblem] = useState('');
   const microphone = useAudioLevel(stream);
   const line = LINES[state];
 
+  const start = useRef(-Infinity);
+
   // The level of the script: one object for each line, and no render while it moves.
-  const script = useMemo(() => {
-    const start = performance.now();
-    return { get: () => line.levelAt((performance.now() - start) / 1000) };
-  }, [line]);
+  const script = useMemo(
+    () => ({ get: () => line.levelAt((performance.now() - start.current) / 1000) }),
+    [line]
+  );
 
   useEffect(() => {
     setSaid(0);
-    if (!playing || still) {
+    if (!playing || still || stream) {
+      start.current = -Infinity; // nobody is speaking
       setSaid(line.words.length);
       return undefined;
     }
+    start.current = performance.now();
     const timers = line.words.map(({ at }, i) => setTimeout(() => setSaid(i + 1), at * 1000));
     const next = STATES[(STATES.indexOf(state) + 1) % STATES.length];
     timers.push(setTimeout(() => setState(next), line.duration * 1000));
     return () => timers.forEach(clearTimeout);
-  }, [line, playing, state, still]);
+  }, [line, playing, state, still, stream]);
 
-  const close = () => {
-    stream?.getTracks().forEach((track) => track.stop());
-    setStream(null);
-    setState('idle');
-  };
-
-  const open = async () => {
-    try {
-      const opened = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setProblem('');
-      setPlaying(false);
-      setState('listening');
-      setStream(opened);
-    } catch {
-      setProblem('The browser gave no microphone: the script goes on.');
+  // Closed by the button, and when the component leaves the page, even before the permission comes.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
     }
-  };
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => {
+        if (active) {
+          setProblem('');
+          setState('listening');
+          setStream(opened);
+        }
+      },
+      () => {
+        if (active) {
+          setProblem('The browser gave no microphone: the script goes on.');
+          setOpen(false);
+        }
+      }
+    );
+    return () => {
+      active = false;
+      setStream(null);
+      setState('idle');
+      opening.then(
+        (opened) => opened.getTracks().forEach((track) => track.stop()),
+        () => {}
+      );
+    };
+  }, [open]);
 
   const level = stream ? microphone.level : script;
 
@@ -129,10 +152,7 @@ function Demo() {
           aria-label="State"
           data={STATES}
           value={state}
-          onChange={(value) => {
-            setPlaying(false);
-            setState(value as OrbState);
-          }}
+          onChange={(value) => setState(value as OrbState)}
         />
         <Button
           variant="default"
@@ -145,9 +165,9 @@ function Demo() {
         <Button
           variant="default"
           leftSection={<IconMicrophone size={16} />}
-          onClick={stream ? close : open}
+          onClick={() => setOpen(!open)}
         >
-          {stream ? 'Close the microphone' : 'Use my microphone'}
+          {open ? 'Close the microphone' : 'Use my microphone'}
         </Button>
       </Group>
       <Text size="sm" c="dimmed" role="status">
@@ -201,51 +221,74 @@ function Meter({ level }: { level: { get: () => number } }) {
   );
 }
 
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
 function Demo() {
   const still = useReducedMotion();
   const [state, setState] = useState<OrbState>('idle');
   const [playing, setPlaying] = useState(true);
   const [said, setSaid] = useState(0);
+  const [open, setOpen] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [problem, setProblem] = useState('');
   const microphone = useAudioLevel(stream);
   const line = LINES[state];
 
+  const start = useRef(-Infinity);
+
   // The level of the script: one object for each line, and no render while it moves.
-  const script = useMemo(() => {
-    const start = performance.now();
-    return { get: () => line.levelAt((performance.now() - start) / 1000) };
-  }, [line]);
+  const script = useMemo(
+    () => ({ get: () => line.levelAt((performance.now() - start.current) / 1000) }),
+    [line]
+  );
 
   useEffect(() => {
     setSaid(0);
-    if (!playing || still) {
+    if (!playing || still || stream) {
+      start.current = -Infinity; // nobody is speaking
       setSaid(line.words.length);
       return undefined;
     }
+    start.current = performance.now();
     const timers = line.words.map(({ at }, i) => setTimeout(() => setSaid(i + 1), at * 1000));
     const next = STATES[(STATES.indexOf(state) + 1) % STATES.length];
     timers.push(setTimeout(() => setState(next), line.duration * 1000));
     return () => timers.forEach(clearTimeout);
-  }, [line, playing, state, still]);
+  }, [line, playing, state, still, stream]);
 
-  const close = () => {
-    stream?.getTracks().forEach((track) => track.stop());
-    setStream(null);
-    setState('idle');
-  };
-
-  const open = async () => {
-    try {
-      const opened = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setProblem('');
-      setPlaying(false);
-      setState('listening');
-      setStream(opened);
-    } catch {
-      setProblem('The browser gave no microphone: the script goes on.');
+  // Closed by the button, and when the component leaves the page, even before the permission comes.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
     }
-  };
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => {
+        if (active) {
+          setProblem('');
+          setState('listening');
+          setStream(opened);
+        }
+      },
+      () => {
+        if (active) {
+          setProblem('The browser gave no microphone: the script goes on.');
+          setOpen(false);
+        }
+      }
+    );
+    return () => {
+      active = false;
+      setStream(null);
+      setState('idle');
+      opening.then(
+        (opened) => opened.getTracks().forEach((track) => track.stop()),
+        () => {}
+      );
+    };
+  }, [open]);
 
   const level = stream ? microphone.level : script;
 
@@ -272,10 +315,7 @@ function Demo() {
           aria-label="State"
           data={STATES}
           value={state}
-          onChange={(value) => {
-            setPlaying(false);
-            setState(value as OrbState);
-          }}
+          onChange={(value) => setState(value as OrbState)}
         />
         <Button
           variant="default"
@@ -288,9 +328,9 @@ function Demo() {
         <Button
           variant="default"
           leftSection={<IconMicrophone size={16} />}
-          onClick={stream ? close : open}
+          onClick={() => setOpen(!open)}
         >
-          {stream ? 'Close the microphone' : 'Use my microphone'}
+          {open ? 'Close the microphone' : 'Use my microphone'}
         </Button>
       </Group>
       <Text size="sm" c="dimmed" role="status">

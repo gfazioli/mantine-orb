@@ -179,19 +179,21 @@ describe('the shared renderer', () => {
   });
 
   it('shows the CSS drawing while the context is lost, and comes back', () => {
-    const { root } = mount();
+    const { root } = mount({ level: 1 });
     run(3);
     const { canvas } = contexts[0];
     const lost = new Event('webglcontextlost', { cancelable: true });
     canvas.dispatchEvent(lost);
     expect(lost.defaultPrevented).toBe(true);
+    expect(root).toHaveAttribute('data-css');
+    run(60);
     expect(root).not.toHaveAttribute('data-ready');
-    run(3);
-    expect(root).not.toHaveAttribute('data-ready');
+    expect(root.style.getPropertyValue('--orb-level')).toBe('1.000');
 
     canvas.dispatchEvent(new Event('webglcontextrestored'));
     run(2);
     expect(root).toHaveAttribute('data-ready');
+    expect(root).not.toHaveAttribute('data-css');
     expect(contexts).toHaveLength(1);
   });
 
@@ -217,8 +219,26 @@ describe('the shared renderer', () => {
     run(60);
     expect(root.style.getPropertyValue('--orb-level')).toBe('1.000');
     update({ state: 'thinking' });
-    run(2);
+    run(120);
+    // Back to its own size, or it stays swollen for the whole of the next state.
+    expect(root.style.getPropertyValue('--orb-level')).toBe('0.000');
     expect(frame()).toBe(0);
+  });
+
+  it('survives a level that throws', () => {
+    let broken = true;
+    const get = () => {
+      if (broken) {
+        throw new Error('no voice yet');
+      }
+      return 0.5;
+    };
+    const { root, update } = mount({ level: { get } });
+    expect(() => frame()).toThrow('no voice yet');
+    broken = false;
+    update({ glow: 0.5 });
+    run(2);
+    expect(root).toHaveAttribute('data-ready');
   });
 
   it('leaves forced colors to CSS', () => {
@@ -346,6 +366,26 @@ describe('an orb', () => {
     frame();
     expect(flow(drawing)[1]).toBeGreaterThan(before[1]);
     expect(flow(drawing)[1] - before[1]).toBeLessThan(0.02);
+  });
+
+  it('draws a square, even where the canvas has the width already', () => {
+    const { canvas, drawing } = mount({}, 125);
+    drawing.pixels = 300; // the width of a canvas that nobody has sized
+    run(1);
+    expect([canvas.width, canvas.height]).toEqual([300, 300]);
+  });
+
+  it('gives a still orb the level of its pose only when none is asked for', () => {
+    refuse = true;
+    const levelOf = (level?: number) => {
+      const { root } = mount({ speed: 0, level });
+      frame();
+      return root.style.getPropertyValue('--orb-level');
+    };
+    const pose = Number(levelOf());
+    expect(pose).toBeGreaterThan(0.1);
+    expect(levelOf(0)).toBe('0.000');
+    expect(levelOf(0.01)).toBe('0.010');
   });
 
   it('gives a still orb the picture of its state, at the level asked for', () => {

@@ -25,7 +25,13 @@ import classes from './Orb.module.css';
 export type OrbStylesNames = 'root' | 'canvas' | 'fallback' | 'fallbackLayer';
 
 export type OrbCssVariables = {
-  root: '--orb-size' | '--orb-color-1' | '--orb-color-2' | '--orb-color-3' | '--orb-glow';
+  root:
+    | '--orb-size'
+    | '--orb-color-1'
+    | '--orb-color-2'
+    | '--orb-color-3'
+    | '--orb-glow'
+    | '--orb-speed';
 };
 
 export interface OrbBaseProps {
@@ -74,25 +80,27 @@ export type OrbFactory = Factory<{
 
 const defaultProps = {
   state: 'idle',
-  level: 0,
   variant: 'fluid',
   size: 'md',
   glow: 1,
   speed: 1,
 } satisfies Partial<OrbProps>;
 
-const varsResolver = createVarsResolver<OrbFactory>((theme, { state, colors, size, glow }) => {
-  const [deep, main, light] = resolveColors(colors, state!, theme);
-  return {
-    root: {
-      '--orb-size': getFixedSize(size),
-      '--orb-color-1': deep,
-      '--orb-color-2': main,
-      '--orb-color-3': light,
-      '--orb-glow': String(glow),
-    },
-  };
-});
+const varsResolver = createVarsResolver<OrbFactory>(
+  (theme, { state, colors, size, glow, speed }) => {
+    const [deep, main, light] = resolveColors(colors, state!, theme);
+    return {
+      root: {
+        '--orb-size': getFixedSize(size),
+        '--orb-color-1': deep,
+        '--orb-color-2': main,
+        '--orb-color-3': light,
+        '--orb-glow': String(glow),
+        '--orb-speed': String(speed),
+      },
+    };
+  }
+);
 
 export const Orb = factory<OrbFactory>((_props) => {
   const props = useProps('Orb', defaultProps, _props);
@@ -139,10 +147,9 @@ export const Orb = factory<OrbFactory>((_props) => {
   const mergedRef = useMergedRef(root, ref);
 
   const rootStyles = getStyles('root', { className: responsiveClassName });
-  const variables = rootStyles.style as Record<string, unknown>;
-  const palette = [1, 2, 3].map((index) => variables[`--orb-color-${index}`]).join();
+  const look = JSON.stringify([rootStyles.className, rootStyles.style]);
   // A new object when the three colors may have changed: the drawing reads them from the page.
-  const paint = useMemo(() => ({ palette, theme }), [palette, theme]);
+  const paint = useMemo(() => ({ look, theme }), [look, theme]);
   const drawn = { state, level, variant, glow, speed, colors: paint };
 
   useEffect(() => {

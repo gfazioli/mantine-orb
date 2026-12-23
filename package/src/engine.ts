@@ -116,7 +116,7 @@ class OrbRenderer {
   }
 
   usesGl() {
-    return !this.forcedColors && !this.failed && (this.gl !== null || this.start());
+    return !this.forcedColors && !this.failed && !this.lost && (this.gl !== null || this.start());
   }
 
   /** Pixels a side for a canvas of this layout size. */
@@ -188,13 +188,13 @@ class OrbRenderer {
       canvas.addEventListener('webglcontextlost', (event) => {
         event.preventDefault();
         this.lost = true;
-        this.orbs.forEach((orb) => orb.setReady(false));
+        this.orbs.forEach((orb) => orb.refresh());
       });
       canvas.addEventListener('webglcontextrestored', () => {
         this.lost = false;
         this.layout = '';
         this.build();
-        this.orbs.forEach((orb) => orb.redraw());
+        this.orbs.forEach((orb) => orb.refresh());
       });
       this.gl = gl;
       this.canvas = canvas;
@@ -263,14 +263,16 @@ class OrbRenderer {
 
     const seconds = Math.min(0.05, elapsed / 1000);
     let again = false;
-    this.orbs.forEach((orb) => {
-      if (orb.visible && orb.step(seconds)) {
-        again = true;
-      }
-    });
-    this.paint();
-
-    this.frame = 0;
+    try {
+      this.orbs.forEach((orb) => {
+        if (orb.visible && orb.step(seconds)) {
+          again = true;
+        }
+      });
+      this.paint();
+    } finally {
+      this.frame = 0; // a `level` of the app may throw, and the next `wake` must find the loop at rest
+    }
     if (again) {
       this.frame = requestAnimationFrame(this.tick);
     }
@@ -349,7 +351,7 @@ class OrbRenderer {
 
   private paint() {
     const orbs = [...this.orbs].filter((orb) => orb.visible && orb.pixels > 0);
-    if (this.lost || !orbs.length || !this.usesGl()) {
+    if (!orbs.length || !this.usesGl()) {
       return;
     }
     this.pack(orbs);
@@ -422,7 +424,8 @@ export const renderer = new OrbRenderer();
 export interface OrbDrawingProps {
   state: OrbState;
   variant: OrbVariant;
-  level: number | Pick<OrbLevel, 'get'>;
+  /** Without one a still picture has the level of its pose */
+  level: number | Pick<OrbLevel, 'get'> | undefined;
   glow: number;
   speed: number;
   /** Changes when the three colors may have changed */
@@ -574,9 +577,11 @@ export class OrbDrawing {
    */
   readColors(snap: boolean) {
     const style = getComputedStyle(this.canvas);
-    this.labGoal = [style.color, style.columnRuleColor, style.outlineColor].map(parseColor);
+    const goal = [style.color, style.columnRuleColor, style.outlineColor].map(parseColor);
+    const changed = goal.join() !== this.labGoal.join();
+    this.labGoal = goal;
     this.dark = getComputedStyle(this.root).colorScheme.includes('dark') ? 1 : 0;
-    if (snap) {
+    if (snap && changed) {
       this.settleColors();
     }
     this.redraw();
@@ -595,7 +600,7 @@ export class OrbDrawing {
   /** Copies its cell of the atlas into its own canvas. */
   take(atlas: HTMLCanvasElement) {
     const size = this.pixels;
-    if (this.canvas.width !== size) {
+    if (this.canvas.width !== size || this.canvas.height !== size) {
       this.canvas.width = size;
       this.canvas.height = size;
     }
@@ -628,7 +633,7 @@ export class OrbDrawing {
     this.ease(dt);
     const listens = hears(state);
     const heard = listens ? this.heard() : 0;
-    if (typeof level === 'number' || !listens) {
+    if (typeof level !== 'object' || !listens) {
       this.level +=
         (heard - this.level) * (1 - Math.exp(-dt / (heard > this.level ? ATTACK : RELEASE)));
     } else {
@@ -646,7 +651,7 @@ export class OrbDrawing {
 
     if (!renderer.usesGl()) {
       this.shareLevel();
-      return listens;
+      return listens || this.level >= 0.0005; // until the drawing is back to its size
     }
     return true;
   }
@@ -710,7 +715,7 @@ export class OrbDrawing {
   }
 
   private heard() {
-    const { level } = this.props;
+    const { level = 0 } = this.props;
     return unit(typeof level === 'number' ? level : level.get());
   }
 
@@ -766,8 +771,8 @@ export class OrbDrawing {
     this.ripples = [];
     this.stillRipples = pose.ripples;
     // A picture may be asked for at a level; under reduced motion the state is what it says.
-    const asked = !renderer.reduced && hears(state) && typeof level === 'number' ? unit(level) : 0;
-    this.level = asked || pose.level;
+    const asked = !renderer.reduced && hears(state) && typeof level === 'number';
+    this.level = asked ? unit(level) : pose.level;
     if (!renderer.usesGl()) {
       this.shareLevel();
     }

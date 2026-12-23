@@ -109,7 +109,7 @@
     );
     opacity: 0.8;
     filter: blur(calc(var(--orb-size) * 0.045));
-    animation: orb-turn 14s linear infinite;
+    animation: orb-turn calc(14s / var(--orb-speed)) linear infinite;
   }
 
   & .fallbackLayer:nth-child(3) {
@@ -133,7 +133,7 @@
     & .fallbackLayer:nth-child(2) {
       width: 70%;
       height: 70%;
-      animation-duration: 3s;
+      animation-duration: calc(3s / var(--orb-speed));
     }
 
     & .fallbackLayer:nth-child(4) {
@@ -145,7 +145,7 @@
       mask:
         linear-gradient(#000 0 0) padding-box exclude,
         linear-gradient(#000 0 0) border-box;
-      animation: orb-turn 1.5s linear infinite;
+      animation: orb-turn calc(1.5s / var(--orb-speed)) linear infinite;
     }
   }
 }
@@ -155,7 +155,7 @@
   &[data-state='listening'] .fallbackLayer:nth-child(4) {
     inset: -7%;
     opacity: 0.9;
-    animation: orb-in 1.6s cubic-bezier(0.3, 0, 0.6, 1) infinite;
+    animation: orb-in calc(1.6s / var(--orb-speed)) cubic-bezier(0.3, 0, 0.6, 1) infinite;
   }
 
   &[data-state='speaking'] .fallbackLayer:nth-child(4) {
@@ -163,7 +163,7 @@
     box-shadow: 0 0 0 calc(var(--orb-size) * 0.09)
       color-mix(in srgb, var(--orb-color-2) 16%, transparent);
     opacity: 0.75;
-    animation: orb-out 1.2s ease-out infinite;
+    animation: orb-out calc(1.2s / var(--orb-speed)) ease-out infinite;
   }
 }
 
@@ -181,14 +181,14 @@
   & .fallbackLayer:nth-child(1) {
     height: 80%;
     border-color: var(--orb-color-1);
-    animation: orb-turn 16s linear infinite;
+    animation: orb-turn calc(16s / var(--orb-speed)) linear infinite;
   }
 
   & .fallbackLayer:nth-child(2) {
     --orb-turn: 60deg;
 
     height: 81%;
-    animation: orb-turn 20s linear infinite reverse;
+    animation: orb-turn calc(20s / var(--orb-speed)) linear infinite reverse;
   }
 
   & .fallbackLayer:nth-child(3) {
@@ -196,7 +196,7 @@
 
     height: 80%;
     border-color: var(--orb-color-3);
-    animation: orb-turn 24s linear infinite;
+    animation: orb-turn calc(24s / var(--orb-speed)) linear infinite;
   }
 
   & .fallbackLayer:nth-child(4) {
@@ -214,19 +214,19 @@
 
     & .fallbackLayer:nth-child(4) {
       opacity: 0.9;
-      animation: orb-in 1.6s cubic-bezier(0.3, 0, 0.6, 1) infinite;
+      animation: orb-in calc(1.6s / var(--orb-speed)) cubic-bezier(0.3, 0, 0.6, 1) infinite;
     }
   }
 
   &[data-state='thinking'] .fallbackLayer:nth-child(-n + 3) {
     height: 34%;
-    animation-duration: 5s;
+    animation-duration: calc(5s / var(--orb-speed));
     animation-direction: normal;
   }
 
   &[data-state='speaking'] {
     & .fallbackLayer {
-      animation: orb-out 1.8s linear infinite;
+      animation: orb-out calc(1.8s / var(--orb-speed)) linear infinite;
     }
 
     & .fallbackLayer:nth-child(1) {
@@ -237,21 +237,21 @@
     & .fallbackLayer:nth-child(2) {
       width: 68%;
       height: 68%;
-      animation-delay: -0.45s;
+      animation-delay: calc(-0.45s / var(--orb-speed));
     }
 
     & .fallbackLayer:nth-child(3) {
       width: 92%;
       height: 92%;
       opacity: 0.75;
-      animation-delay: -0.9s;
+      animation-delay: calc(-0.9s / var(--orb-speed));
     }
 
     & .fallbackLayer:nth-child(4) {
       inset: -8%;
       border-color: var(--orb-color-3);
       opacity: 0.4;
-      animation-delay: -1.35s;
+      animation-delay: calc(-1.35s / var(--orb-speed));
     }
   }
 }
@@ -271,20 +271,20 @@
       transparent 70%
     );
     border-color: var(--orb-color-1);
-    animation: orb-turn 30s linear infinite;
+    animation: orb-turn calc(30s / var(--orb-speed)) linear infinite;
   }
 
   & .fallbackLayer:nth-child(2) {
     width: 64%;
     height: 64%;
-    animation: orb-turn 24s linear infinite reverse;
+    animation: orb-turn calc(24s / var(--orb-speed)) linear infinite reverse;
   }
 
   & .fallbackLayer:nth-child(3) {
     width: 38%;
     height: 38%;
     border-color: var(--orb-color-3);
-    animation: orb-turn 18s linear infinite;
+    animation: orb-turn calc(18s / var(--orb-speed)) linear infinite;
   }
 
   &:not([data-state='speaking']) .fallbackLayer:nth-child(4) {
@@ -306,20 +306,20 @@
     & .fallbackLayer:nth-child(1) {
       width: 100%;
       height: 100%;
-      animation-duration: 9s;
+      animation-duration: calc(9s / var(--orb-speed));
     }
 
     & .fallbackLayer:nth-child(2) {
       width: 70%;
       height: 70%;
-      animation-duration: 5s;
+      animation-duration: calc(5s / var(--orb-speed));
       animation-direction: normal;
     }
 
     & .fallbackLayer:nth-child(3) {
       width: 40%;
       height: 40%;
-      animation-duration: 3s;
+      animation-duration: calc(3s / var(--orb-speed));
     }
   }
 }
