@@ -36,7 +36,7 @@ function Demo() {
     const opening = openMicrophone();
     opening.then(
       (opened) => active && setStream(opened),
-      () => {}
+      () => {} // refused, the example goes on without your voice
     );
     return () => {
       active = false;
@@ -108,7 +108,7 @@ function Demo() {
     const opening = openMicrophone();
     opening.then(
       (opened) => active && setStream(opened),
-      () => {}
+      () => {} // refused, the example goes on without your voice
     );
     return () => {
       active = false;

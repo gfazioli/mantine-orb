@@ -516,6 +516,12 @@ describe('Orb.Button', () => {
     expect(button()).toHaveAttribute('data-mantine-stop-propagation', 'true');
   });
 
+  it('keeps Escape from a dialog during a press that the app has not answered yet', () => {
+    talk({ pressed: false });
+    fireEvent.pointerDown(button());
+    expect(button()).toHaveAttribute('data-mantine-stop-propagation', 'true');
+  });
+
   it('can have the focus in Safari too, where Escape would miss it', () => {
     talk();
     expect(button()).toHaveAttribute('tabindex', '0');
