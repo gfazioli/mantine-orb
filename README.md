@@ -1,13 +1,13 @@
-# Mantine Led Component
+# Mantine Orb
 
-<img alt="Mantine Led" src="https://github.com/gfazioli/mantine-led/blob/master/logo.jpeg" />
+<img alt="Mantine Orb" src="https://mantine-extensions.vercel.app/images/mantine-orb.jpeg" />
 
 <div align="center">
 
-  [![NPM version](https://img.shields.io/npm/v/%40gfazioli%2Fmantine-led?style=for-the-badge)](https://www.npmjs.com/package/@gfazioli/mantine-led)
-  [![NPM Downloads](https://img.shields.io/npm/dm/%40gfazioli%2Fmantine-led?style=for-the-badge)](https://www.npmjs.com/package/@gfazioli/mantine-led)
-  [![NPM Downloads](https://img.shields.io/npm/dy/%40gfazioli%2Fmantine-led?style=for-the-badge&label=%20&color=f90)](https://www.npmjs.com/package/@gfazioli/mantine-led)
-  ![NPM License](https://img.shields.io/npm/l/%40gfazioli%2Fmantine-led?style=for-the-badge)
+  [![NPM version](https://img.shields.io/npm/v/%40gfazioli%2Fmantine-orb?style=for-the-badge)](https://www.npmjs.com/package/@gfazioli/mantine-orb)
+  [![NPM Downloads](https://img.shields.io/npm/dm/%40gfazioli%2Fmantine-orb?style=for-the-badge)](https://www.npmjs.com/package/@gfazioli/mantine-orb)
+  [![NPM Downloads](https://img.shields.io/npm/dy/%40gfazioli%2Fmantine-orb?style=for-the-badge&label=%20&color=f90)](https://www.npmjs.com/package/@gfazioli/mantine-orb)
+  ![NPM License](https://img.shields.io/npm/l/%40gfazioli%2Fmantine-orb?style=for-the-badge)
 
 ---
 
@@ -15,52 +15,70 @@
 
 </div>
 
+<div align="center">
+  <p><img src="https://raw.githubusercontent.com/gfazioli/gfazioli/master/glancecard/mantine-orb.svg" width="880" alt="mantine-orb at a glance, refreshed daily: commits, releases, stars, issues and pull requests, a year of commit activity, the weekly rhythm, languages, latest commits and releases, contributors" /><br>
+  <sub>Made with <a href="https://github.com/gfazioli/glancecard">glancecard</a> · refreshed daily</sub></p>
+</div>
+
 ## Overview
 
 This component is created on top of the [Mantine](https://mantine.dev/) library.
+It requires **Mantine 9.x** and **React 19**.
 
-The [Mantine Led](https://gfazioli.github.io/mantine-led/) component is a highly customizable LED indicator for React applications built with Mantine. It provides visual feedback for status indicators, notifications, and interactive elements with support for various colors, sizes, animations, and states.
-
-## Features
-
-- 🎨 **Theme Integration**: Full Mantine theme support with all theme colors
-- 📐 **Flexible Sizing**: Supports all Mantine sizes plus custom values
-- ✨ **Rich Animations**: Multiple animation types (pulse, flash, breathe, blink, glow)
-- 🎭 **Visual Variants**: Flat and 3D rendering styles
-- 🏷️ **Label Support**: Optional labels with configurable positioning
-- 🎛️ **Controlled State**: Full control over the LED on/off state
-- ♿ **Accessibility**: Follows WAI-ARIA best practices
-- 🎨 **Styles API**: Extensive styling customization support
-- 📦 **TypeScript**: Full type safety out of the box
+[Mantine Orb](https://gfazioli.github.io/mantine-orb/) is the face of a voice or AI feature: a sphere of liquid light that is idle, listens, thinks and speaks, follows the voice and takes its colors from your Mantine theme. `Orb.Button` is the same orb as a button to hold and talk, and `useAudioLevel` turns a microphone, a media element or an analyser into the level that moves it.
 
 > [!note]
 >
-> → [Demo and Documentation](https://gfazioli.github.io/mantine-led/) → [More Mantine Components](https://mantine-extensions.vercel.app/)
+> → [Demo and Documentation](https://gfazioli.github.io/mantine-orb/) → [More Mantine Components](https://mantine-extensions.vercel.app/)
+
+## Features
+
+- 🗣️ **Four states**: `idle`, `listening`, `thinking` and `speaking`, each with its colors, its motion and its signal, and one motion with no cut between them
+- 🎙️ **It follows the voice**: `level` takes a number or the level of `useAudioLevel`, for a `MediaStream`, an `<audio>` or `<video>` element or an `AnalyserNode`
+- 🪩 **Three figures**: `fluid`, `rings` and `particles`
+- 👆 **A button to talk**: `Orb.Button`, to hold or to press once, with the reason of every start and every end
+- 🎨 **Your theme**: one to three colors, for every state or state by state, from the theme or any CSS color
+- 📐 **Any size**: from 18 pixels in a button to a whole page, with breakpoints written as CSS media queries
+- ⚡ **One WebGL context for the whole page**, however many orbs, no dependency, and no React render while the level moves
+- 💤 **Nothing off screen**: an orb that nobody sees costs no frame
+- 🖼️ **A CSS drawing** from the server, before the first frame, without WebGL and in forced colors
+- ♿ **Accessible**: silent by default, `labels` for a screen reader, one still picture for each state with reduced motion
+- 🧩 **Styles API** and **TypeScript** support, like every Mantine component
 
 ## Installation
 
 ```sh
-npm install @gfazioli/mantine-led
+npm install @gfazioli/mantine-orb
 ```
 or 
 
 ```sh
-yarn add @gfazioli/mantine-led
+yarn add @gfazioli/mantine-orb
 ```
 
 After installation import package styles at the root of your application:
 
 ```tsx
-import '@gfazioli/mantine-led/styles.css';
+import '@gfazioli/mantine-orb/styles.css';
 ```
 
 ## Usage
 
 ```tsx
-import { Led } from '@gfazioli/mantine-led';
+import { useState } from 'react';
+import { Orb, useAudioLevel } from '@gfazioli/mantine-orb';
 
 function Demo() {
-  return  <Led />;
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const { level } = useAudioLevel(stream);
+
+  // Your app opens the microphone, and closes it: the hook only listens.
+  const talk = async (pressed: boolean) => {
+    stream?.getTracks().forEach((track) => track.stop());
+    setStream(pressed ? await navigator.mediaDevices.getUserMedia({ audio: true }) : null);
+  };
+
+  return <Orb.Button mode="toggle" level={level} size="lg" aria-label="Talk" onPressedChange={talk} />;
 }
 ```
 

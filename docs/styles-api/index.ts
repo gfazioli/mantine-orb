@@ -1,5 +1,6 @@
-import { LedStylesApi } from './Led.styles-api';
+import { OrbButtonStylesApi, OrbStylesApi } from './Orb.styles-api';
 
 export const STYLES_API_DATA = {
-  Led: LedStylesApi,
+  Orb: OrbStylesApi,
+  OrbButton: OrbButtonStylesApi,
 };

@@ -1,0 +1,50 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+
+  /* Never under 44 pixels to touch, whatever the size drawn. */
+  &::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    content: '';
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Clear of the signal ring, or the two read as one. */
+  &:focus-visible {
+    outline-offset: max(5px, calc(var(--orb-button-size) * 0.14));
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.orb {
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+
+  .root:not(:disabled):hover & {
+    transform: scale(1.03);
+  }
+
+  .root:not(:disabled):active &,
+  .root[data-held] & {
+    transform: scale(0.965);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    transform: none !important;
+  }
+}

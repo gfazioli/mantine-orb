@@ -2,9 +2,7 @@
 
 ## Project
 
-`@gfazioli/mantine-led` — This is the **GitHub template** used to bootstrap every Mantine Extensions component library. It contains a working LED component as a reference implementation. Every component repo in the ecosystem (the table in the workspace's `CLAUDE.md`) is cloned from this template and shares its structure, build pipeline, and tooling.
-
-Changes to shared files here (Shell, Footer, scripts, configs) must be propagated manually to all component repos.
+`@gfazioli/mantine-orb`: `Orb`, an animated sphere with four states that follows a voice, `Orb.Button` and `useAudioLevel`. Built from the `mantine-base-component` template, whose structure, build and tooling it shares.
 
 ## Commands
 
@@ -35,13 +33,12 @@ Yarn workspaces monorepo with two workspaces: `package/` (npm package) and `docs
 
 ### Package Source (`package/src/`)
 
-The LED component is the canonical reference implementation:
-
-- `Led.tsx` — Main component using `polymorphicFactory()` with Mantine's Styles API
-- `Led.module.css` — CSS module with custom properties and data-attribute selectors
-- `Led.test.tsx` — Jest tests using `@mantine-tests/core` render helper
-- `Led.story.tsx` — Storybook stories
-- `index.ts` — Public exports (component + types)
+- `states.ts`: what each state looks like, as numbers: palettes, motion, the still poses.
+- `shaders.ts`: GLSL ES 1.00, one program for each figure and one for the halo.
+- `engine.ts`: `renderer`, the one WebGL context and the one frame loop of the page, and `OrbDrawing`, one orb. It knows nothing of React.
+- `audio-level.ts`: `AudioLevelMeter`, from a sound to a level. `use-audio-level.ts` is its hook.
+- `Orb.tsx`: renders the markup and hands every render over to its `OrbDrawing`. `colors.ts`, `OrbMediaVariables.tsx` (responsive `size`) and `OrbStatus.tsx` (what a screen reader hears) are its parts.
+- `OrbButton.tsx`, with the press in `use-press-to-talk.ts`.
 
 ### Build Pipeline
 
@@ -58,39 +55,25 @@ Rollup bundles to dual ESM (`dist/esm/`) and CJS (`dist/cjs/`) with `'use client
 
 The `next.config.mjs` dynamically sets `basePath` from the repository field in `package/package.json`.
 
-## Component Details
+## Traps
 
-### Component Authoring Pattern
-
-Every component follows Mantine's Styles API pattern. Use the LED component (`package/src/Led.tsx`) as the canonical reference:
-
-1. **Factory type** — Define a `PolymorphicFactory` type specifying props, default element, stylesNames, variants, and CSS variables.
-2. **Props interface** — Extend `BoxProps` + your base props + `StylesApiProps<YourFactory>`.
-3. **Default props** — Declare a `defaultProps` partial object.
-4. **CSS Variables resolver** — Use `createVarsResolver<YourFactory>()` to map props to CSS custom properties.
-5. **Component body** — Use `polymorphicFactory()` with `useProps()` and `useStyles()` hooks. Render via Mantine's `Box` with `getStyles('partName')` and `mod` for data attributes.
-6. **Attach classes** — Set `Component.classes = classes` and `Component.displayName`.
-
-### CSS Modules (`Component.module.css`)
-
-- Use CSS custom properties (`--component-*`) for all dynamic values
-- Define sizes via `--component-size-{xs,sm,md,lg,xl}`
-- Use `[data-attribute]` selectors for state/variant styling
-- Animations go in `@keyframes` within the module
-
-### Exports pattern (`package/src/index.ts`)
-
-Export the component and its public types (base props, CSS variables type, factory type). Do not export internal types.
+- `data-ready`, `data-css` and `data-offscreen` are the engine's: React never renders them.
+- Every orb is painted in one shared WebGL canvas and copied to its own 2D one: a context for each orb would stop at about 16 on a page. A canvas is resized only where it is painted, or it would flash empty.
+- The engine reads the three colors as `color`, `column-rule-color` and `outline-color` of the canvas: `color-mix` in the stylesheet makes the browser give them back in sRGB, whatever the app wrote.
+- A shader writes premultiplied color: `rgb` over `a` on one pixel is a white fringe on a light page.
+- A media element can have one `MediaElementAudioSourceNode` in its life, and without `crossorigin` the graph makes it silent. Hence the graph kept for each element, and the element taken only while it plays.
+- `level` is read once a frame with `get()`: a state for it would render the page sixty times a second.
+- `speed={0}` from the first render is the pose of the state; `speed` that becomes `0` stops where it is.
+- `Orb.Button`: Enter, a screen reader and a voice command are a click with no press before it. That is how they are told from a pointer.
+- `docs/demos`: `_voice.source.ts` is the code tab of `_voice.ts`; a test keeps the two equal.
 
 ## Testing
 
-Jest with `jsdom` environment, `esbuild-jest` transform, CSS mocked via `identity-obj-proxy`. Component tests use `@mantine-tests/core` render helper (not directly `@testing-library/react`).
-
-Standard test coverage: renders without crashing, forwards ref, data attributes for props/variants/states.
+Jest with `jsdom`, `esbuild-jest`, CSS mocked via `identity-obj-proxy`. jsdom has no WebGL: `engine.test.ts` gives the engine a fake one and drives its frames by hand, and `Orb.test.tsx` runs on the CSS drawing. What a shader paints is checked by eye: `yarn storybook`, story *Matrix*.
 
 ## Ecosystem
 
-This repo is the **template** for the Mantine Extensions ecosystem. See the workspace (the parent directory) for:
+This repo is part of the Mantine Extensions ecosystem. See the workspace (the parent directory) for:
 - Development checklist and cross-cutting patterns (compound components, responsive CSS, GitHub sync): the workspace's `.claude/rules/component-development.md`, which loads with this repo's files
 - Update packages workflow: the workspace's `fleet-maintenance` skill
 - Release process: the workspace's `/release` command

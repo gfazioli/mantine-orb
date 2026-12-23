@@ -1,0 +1,442 @@
+/*
+ * The box is `size` by `size`. The canvas is 1.6 times that and out of flow, so the halo and the
+ * ripples never move the layout. `data-ready`, `data-css` and `data-offscreen` come from the
+ * engine: the canvas has a frame, this stylesheet is the final picture, nobody can see the orb.
+ */
+.root {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  vertical-align: middle;
+  border-radius: 50%;
+}
+
+.canvas {
+  position: absolute;
+  inset: -30%;
+  width: 160%;
+  height: 160%;
+  pointer-events: none;
+  opacity: 0;
+
+  /* Three properties that paint nothing here: the engine reads the colors from them, in sRGB. */
+  color: color-mix(in srgb, var(--orb-color-1), var(--orb-color-1));
+  column-rule-color: color-mix(in srgb, var(--orb-color-2), var(--orb-color-2));
+  outline-color: color-mix(in srgb, var(--orb-color-3), var(--orb-color-3));
+
+  .root[data-ready] & {
+    opacity: 1;
+    transition: opacity 200ms linear;
+  }
+}
+
+/* The CSS drawing: in the page from the server, and the only one where WebGL is missing. */
+.fallback {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  transform: scale(calc(1 + var(--orb-level, 0) * 0.14));
+  transition: transform 60ms linear;
+
+  .root[data-ready] & {
+    visibility: hidden;
+    transition: visibility 0s 200ms;
+  }
+
+  .root[data-variant='particles'][data-state='thinking'] & {
+    rotate: -20deg;
+    scale: 1 0.56;
+  }
+}
+
+.fallbackLayer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  margin: auto;
+  border-radius: 50%;
+
+  /* It moves only where it is the final picture, never while the canvas loads. */
+  .root:not([data-css]) &,
+  .root[data-frozen] & {
+    animation: none !important;
+  }
+
+  .root[data-offscreen] & {
+    animation-play-state: paused !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none !important;
+  }
+}
+
+/* fluid: a sphere, a sheet of light that turns, a reflection, and the signal ring */
+.root[data-variant='fluid'] {
+  & .fallbackLayer:nth-child(1) {
+    width: 88%;
+    height: 88%;
+    background:
+      radial-gradient(
+        circle at 34% 26%,
+        color-mix(in oklab, var(--orb-color-3), white 35%) 0,
+        transparent 42%
+      ),
+      radial-gradient(
+        circle at 50% 50%,
+        transparent 56%,
+        color-mix(in srgb, var(--orb-color-1), black 20%) 100%
+      ),
+      linear-gradient(150deg, var(--orb-color-2), var(--orb-color-1));
+    box-shadow: 0 0 calc(var(--orb-size) * 0.26 * var(--orb-glow))
+      color-mix(in srgb, var(--orb-color-2) 62%, transparent);
+  }
+
+  & .fallbackLayer:nth-child(2) {
+    width: 80%;
+    height: 80%;
+    background: conic-gradient(
+      from 40deg,
+      transparent 0 8%,
+      var(--orb-color-3) 24%,
+      transparent 42% 52%,
+      var(--orb-color-2) 68%,
+      transparent 88%
+    );
+    opacity: 0.8;
+    filter: blur(calc(var(--orb-size) * 0.045));
+    animation: orb-turn 14s linear infinite;
+  }
+
+  & .fallbackLayer:nth-child(3) {
+    width: 88%;
+    height: 88%;
+    background: radial-gradient(38% 22% at 34% 24%, rgb(255 255 255 / 62%), transparent 72%);
+  }
+
+  & .fallbackLayer:nth-child(4) {
+    border: max(1.5px, calc(var(--orb-size) * 0.014)) solid var(--orb-color-2);
+    opacity: 0;
+  }
+
+  &[data-state='thinking'] {
+    & .fallbackLayer:nth-child(1),
+    & .fallbackLayer:nth-child(3) {
+      width: 76%;
+      height: 76%;
+    }
+
+    & .fallbackLayer:nth-child(2) {
+      width: 70%;
+      height: 70%;
+      animation-duration: 3s;
+    }
+
+    & .fallbackLayer:nth-child(4) {
+      inset: 3%;
+      background: conic-gradient(from 0deg, transparent 58%, var(--orb-color-3) 99%, transparent)
+        border-box;
+      border-color: transparent;
+      opacity: 1;
+      mask:
+        linear-gradient(#000 0 0) padding-box exclude,
+        linear-gradient(#000 0 0) border-box;
+      animation: orb-turn 1.5s linear infinite;
+    }
+  }
+}
+
+/* The signal means the same in both: a ring that draws in, then one that leaves. */
+.root:is([data-variant='fluid'], [data-variant='particles']) {
+  &[data-state='listening'] .fallbackLayer:nth-child(4) {
+    inset: -7%;
+    opacity: 0.9;
+    animation: orb-in 1.6s cubic-bezier(0.3, 0, 0.6, 1) infinite;
+  }
+
+  &[data-state='speaking'] .fallbackLayer:nth-child(4) {
+    inset: -8%;
+    box-shadow: 0 0 0 calc(var(--orb-size) * 0.09)
+      color-mix(in srgb, var(--orb-color-2) 16%, transparent);
+    opacity: 0.75;
+    animation: orb-out 1.2s ease-out infinite;
+  }
+}
+
+/* rings: three strands and the signal ring; speaking, all four leave */
+.root[data-variant='rings'] {
+  & .fallbackLayer {
+    width: 86%;
+    height: 86%;
+    transform: rotate(var(--orb-turn, 0deg));
+    border: max(1.5px, calc(var(--orb-size) * 0.02)) solid var(--orb-color-2);
+    box-shadow: 0 0 calc(var(--orb-size) * 0.12 * var(--orb-glow))
+      color-mix(in srgb, var(--orb-color-2) 55%, transparent);
+  }
+
+  & .fallbackLayer:nth-child(1) {
+    height: 80%;
+    border-color: var(--orb-color-1);
+    animation: orb-turn 16s linear infinite;
+  }
+
+  & .fallbackLayer:nth-child(2) {
+    --orb-turn: 60deg;
+
+    height: 81%;
+    animation: orb-turn 20s linear infinite reverse;
+  }
+
+  & .fallbackLayer:nth-child(3) {
+    --orb-turn: 120deg;
+
+    height: 80%;
+    border-color: var(--orb-color-3);
+    animation: orb-turn 24s linear infinite;
+  }
+
+  & .fallbackLayer:nth-child(4) {
+    inset: -7%;
+    width: auto;
+    height: auto;
+    box-shadow: none;
+    opacity: 0;
+  }
+
+  &[data-state='listening'] {
+    & .fallbackLayer:nth-child(-n + 3) {
+      height: 74%;
+    }
+
+    & .fallbackLayer:nth-child(4) {
+      opacity: 0.9;
+      animation: orb-in 1.6s cubic-bezier(0.3, 0, 0.6, 1) infinite;
+    }
+  }
+
+  &[data-state='thinking'] .fallbackLayer:nth-child(-n + 3) {
+    height: 34%;
+    animation-duration: 5s;
+    animation-direction: normal;
+  }
+
+  &[data-state='speaking'] {
+    & .fallbackLayer {
+      animation: orb-out 1.8s linear infinite;
+    }
+
+    & .fallbackLayer:nth-child(1) {
+      width: 44%;
+      height: 44%;
+    }
+
+    & .fallbackLayer:nth-child(2) {
+      width: 68%;
+      height: 68%;
+      animation-delay: -0.45s;
+    }
+
+    & .fallbackLayer:nth-child(3) {
+      width: 92%;
+      height: 92%;
+      opacity: 0.75;
+      animation-delay: -0.9s;
+    }
+
+    & .fallbackLayer:nth-child(4) {
+      inset: -8%;
+      border-color: var(--orb-color-3);
+      opacity: 0.4;
+      animation-delay: -1.35s;
+    }
+  }
+}
+
+/* particles: circles of dots, flattened into a disc for thinking */
+.root[data-variant='particles'] {
+  & .fallbackLayer {
+    border: max(1.5px, calc(var(--orb-size) * 0.03)) dotted var(--orb-color-2);
+  }
+
+  & .fallbackLayer:nth-child(1) {
+    width: 88%;
+    height: 88%;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--orb-color-2) 24%, transparent),
+      transparent 70%
+    );
+    border-color: var(--orb-color-1);
+    animation: orb-turn 30s linear infinite;
+  }
+
+  & .fallbackLayer:nth-child(2) {
+    width: 64%;
+    height: 64%;
+    animation: orb-turn 24s linear infinite reverse;
+  }
+
+  & .fallbackLayer:nth-child(3) {
+    width: 38%;
+    height: 38%;
+    border-color: var(--orb-color-3);
+    animation: orb-turn 18s linear infinite;
+  }
+
+  &:not([data-state='speaking']) .fallbackLayer:nth-child(4) {
+    border-width: max(1.5px, calc(var(--orb-size) * 0.014));
+    border-style: solid;
+  }
+
+  &:not([data-state='speaking'], [data-state='listening']) .fallbackLayer:nth-child(4) {
+    opacity: 0;
+  }
+
+  &[data-state='speaking'] .fallbackLayer:nth-child(4) {
+    inset: -12%;
+    border-width: max(1.5px, calc(var(--orb-size) * 0.022));
+    box-shadow: none;
+  }
+
+  &[data-state='thinking'] {
+    & .fallbackLayer:nth-child(1) {
+      width: 100%;
+      height: 100%;
+      animation-duration: 9s;
+    }
+
+    & .fallbackLayer:nth-child(2) {
+      width: 70%;
+      height: 70%;
+      animation-duration: 5s;
+      animation-direction: normal;
+    }
+
+    & .fallbackLayer:nth-child(3) {
+      width: 40%;
+      height: 40%;
+      animation-duration: 3s;
+    }
+  }
+}
+
+@keyframes orb-turn {
+  from {
+    transform: rotate(var(--orb-turn, 0deg));
+  }
+
+  to {
+    transform: rotate(calc(var(--orb-turn, 0deg) + 360deg));
+  }
+}
+
+@keyframes orb-in {
+  0% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+
+  45% {
+    opacity: 0.9;
+  }
+
+  100% {
+    transform: scale(0.94);
+    opacity: 0.25;
+  }
+}
+
+@keyframes orb-out {
+  from {
+    transform: scale(0.88);
+    opacity: 0.9;
+  }
+
+  to {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+/* Forced colors: a line drawing in the system's text color, one figure for each state. */
+@media (forced-colors: active) {
+  .canvas {
+    display: none;
+  }
+
+  .root .fallback {
+    rotate: none !important;
+    scale: none !important;
+    visibility: visible !important;
+    transform: none !important;
+    forced-color-adjust: none;
+  }
+
+  .root .fallbackLayer {
+    inset: 0 !important;
+    width: var(--orb-line, 72%) !important;
+    height: var(--orb-line, 72%) !important;
+    background: none !important;
+    border: max(1.5px, calc(var(--orb-size) * 0.05)) solid CanvasText !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    mask: none !important;
+    animation: none !important;
+  }
+
+  .root .fallbackLayer:nth-child(n + 2) {
+    display: none;
+  }
+
+  .root:is([data-state='listening'], [data-state='speaking']) .fallbackLayer:nth-child(1) {
+    background: CanvasText !important;
+  }
+
+  .root[data-state='listening'] {
+    & .fallbackLayer:nth-child(1) {
+      --orb-line: 56%;
+    }
+
+    & .fallbackLayer:nth-child(2) {
+      --orb-line: 100%;
+
+      display: block;
+    }
+  }
+
+  .root[data-state='speaking'] {
+    & .fallbackLayer:nth-child(1) {
+      --orb-line: 34%;
+    }
+
+    & .fallbackLayer:nth-child(2) {
+      --orb-line: 66%;
+
+      display: block;
+    }
+
+    & .fallbackLayer:nth-child(3) {
+      --orb-line: 100%;
+
+      display: block;
+    }
+  }
+
+  .root[data-state='thinking'] {
+    & .fallbackLayer:nth-child(1) {
+      --orb-line: 40%;
+    }
+
+    & .fallbackLayer:nth-child(2) {
+      --orb-line: 92%;
+
+      display: block;
+      border-color: CanvasText CanvasText transparent transparent !important;
+    }
+  }
+}
