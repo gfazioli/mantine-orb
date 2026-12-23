@@ -1,83 +1,240 @@
+import { Table, Text } from '@mantine/core';
+import { IconCheck, IconX } from '@tabler/icons-react';
 import { InstallScript } from './components/InstallScript/InstallScript';
 import * as demos from './demos';
 
 ## Installation
 
-<InstallScript packages="@gfazioli/mantine-led" />
+<InstallScript packages="@gfazioli/mantine-orb" />
 
 After installation import package styles at the root of your application:
 
 ```tsx
-import '@gfazioli/mantine-led/styles.css';
+import '@gfazioli/mantine-orb/styles.css';
 ```
 
-You can import styles within a layer `@layer mantine-led` by importing `@gfazioli/mantine-led/styles.layer.css` file.
+You can import styles within a layer `@layer mantine-orb` by importing `@gfazioli/mantine-orb/styles.layer.css` file.
 
 ```tsx
-import '@gfazioli/mantine-led/styles.layer.css';
+import '@gfazioli/mantine-orb/styles.layer.css';
 ```
+
+## Comparison with Mantine Loader
+
+Mantine has no component like this one. The nearest is [Loader](https://mantine.dev/core/loader/), and for a plain wait it is the right one. `Orb` is for a conversation: it shows which of four moments it is in, and it moves with the voice.
+
+export const Yes = () => <IconCheck size={20} stroke={2.5} color="var(--mantine-color-teal-6)" aria-label="Supported" />;
+
+export const No = () => <IconX size={18} stroke={2} color="var(--mantine-color-red-6)" aria-label="Not available" />;
+
+export const Cap = ({ title, note }) => (
+  <>
+    <Text size="sm" fw={500}>{title}</Text>
+    {note && <Text size="xs" c="dimmed">{note}</Text>}
+  </>
+);
+
+<Table striped withTableBorder withColumnBorders verticalSpacing="sm" my="md">
+  <Table.Thead>
+    <Table.Tr>
+      <Table.Th>Capability</Table.Th>
+      <Table.Th ta="center" w={140}>Orb</Table.Th>
+      <Table.Th ta="center" w={140}>Loader</Table.Th>
+    </Table.Tr>
+  </Table.Thead>
+  <Table.Tbody>
+    <Table.Tr>
+      <Table.Td><Cap title="Four states" note="idle, listening, thinking and speaking, each with its colors and its motion. Loader says that something is loading" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Follows a voice" note="level takes a number, or the level of useAudioLevel for a microphone, a media element or an analyser" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="More than one figure" note="Orb: fluid, rings and particles. Loader: oval, bars and dots" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="A figure of your own" note="Loader takes any component in its loaders prop" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="More than one color" note="One to three colors, also state by state. Loader has one" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="A still picture for reduced motion" note="Loader has no rule for prefers-reduced-motion" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="A button to talk" note="Orb.Button: hold to talk, or press once" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Built into other components" note="The loading prop of Button and ActionIcon, and LoadingOverlay" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Moves with no JavaScript" note="Loader is CSS. Orb is WebGL: before its first frame, and where WebGL is missing, it is a CSS drawing" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+  </Table.Tbody>
+</Table>
 
 ## Usage
 
-Explore all available props and see the component in action:
+`state` says what the assistant is doing, `level` how loud the voice is. Everything else has a default.
+
+<Demo data={demos.hero} />
+
+{/* The tutorial goes here, after Usage, once its film is public. */}
+
+## Props
 
 <Demo data={demos.configurator} />
 
-{/* Once the component's Mantine Extensions Tutorial is public on YouTube, it goes here, after
-Usage: import { Tutorial } from './components/Tutorial/Tutorial', then a "## Video tutorial"
-heading and <Tutorial n id title summary version seconds published />, its values copied from the
-hub's components/tutorials/tutorials.ts. The README gets a "## Video tutorial" section too. */}
+## States
 
-## Controlled
+`listening` and `speaking` follow the level; `idle` and `thinking` move by themselves and ignore it. A change of state is one motion with no cut, however fast the states follow each other.
 
-The Led component is fully controlled through the `value` prop. Here's an example of controlling the LED state:
+<Demo data={demos.states} />
 
-<Demo data={demos.controlled} />
+The signal around the orb also tells the states apart without colors: nothing for `idle`, a ring that draws in for `listening`, an arc that turns for `thinking`, rings that leave for `speaking`.
+
+## Variants
+
+`fluid` is a sphere of liquid light, `rings` are strands that braid, `particles` is a globe of dots. The four states mean the same in all three. The dots need room: use `particles` from 40 pixels up.
+
+<Demo data={demos.variants} />
+
+## Microphone
+
+`useAudioLevel` turns a sound into a `level`. Your app opens the microphone, with its own words and at its own time, and closes it: the hook only listens to the stream it is given, records nothing and plays nothing back.
+
+<Demo data={demos.microphone} />
+
+The hook takes a `MediaStream`, an `<audio>` or `<video>` element, a ref to one, or an `AnalyserNode`, and returns `status` and `error` beside the level.
+
+- `status` is `suspended` while the browser waits for a press before it lets the page use sound. The hook goes on by itself at the next press or key.
+- An element from another origin needs the `crossorigin` attribute and a server that allows it. Without it the hook leaves the element alone, since measuring it would silence it, and `error` is `cross-origin`.
+- An element can be measured by one audio graph only. If a player already owns it, `error` is `in-use`: give the hook the analyser of that player.
+- `attack`, `release`, `minDecibels` and `maxDecibels` tune how the level follows the sound. The defaults suit a voice.
+
+## Player
+
+[Mantine Audio](https://gfazioli.github.io/mantine-audio/) has an analyser of its own. Give it to `useAudioLevel`, and the spectrum and the orb follow the same sound. The voice here is synthetic.
+
+<Demo data={demos.player} />
+
+## Level without a render
+
+`level` is an object that never changes, so passing it around renders nothing. `level.get()` reads it, `level.subscribe()` calls you after every frame in which it moved. An orb needs only `get`, so any object that has it is a level: the loudness that a voice server sends you, for example.
+
+<Demo data={demos.meter} />
+
+## Button
+
+`Orb.Button` is an orb to talk to. In `auto`, the default, people hold it and talk, or press it once and talk hands-free until the next press. `hold` works only while it is held, `toggle` only by presses.
+
+<Demo data={demos.button} />
+
+`onPressedChange` also tells why. `cancel` means that the words should be thrown away: Escape, a gesture that the browser took over, or a button disabled halfway. Every other ending means that they should be sent.
+
+<Table striped withTableBorder withColumnBorders verticalSpacing="sm" my="md">
+  <Table.Thead>
+    <Table.Tr>
+      <Table.Th>Reason</Table.Th>
+      <Table.Th>When</Table.Th>
+    </Table.Tr>
+  </Table.Thead>
+  <Table.Tbody>
+    <Table.Tr>
+      <Table.Td>`pointer`, `keyboard`</Table.Td>
+      <Table.Td>A press starts the talk, with a pointer or with Space</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`latch`</Table.Td>
+      <Table.Td>The press was shorter than 300 ms, so the talk stays open. `pressed` was already `true`</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`toggle`</Table.Td>
+      <Table.Td>One press starts or ends the talk: `mode="toggle"`, Enter, a screen reader, a voice command, or the press that ends an open talk</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`release`</Table.Td>
+      <Table.Td>The end of a held press</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`blur`</Table.Td>
+      <Table.Td>The button, the window or the tab was left during a held press</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`cancel`</Table.Td>
+      <Table.Td>Escape, a gesture that the browser took over, or `disabled`</Table.Td>
+    </Table.Tr>
+  </Table.Tbody>
+</Table>
+
+The button is `listening` while it is on and `idle` while it is off. Set `state` to show the rest of the conversation:
+
+<Demo data={demos.assistant} />
 
 ## Colors
 
-The Led component supports all Mantine theme colors. Use the `color` prop to set the LED color:
+Each state has a palette, and `colors` replaces it with one, two or three colors: deep, main and light. With one color the other two are mixed from it, with two the main one is their mix. A color of the theme without a shade is its shade 5, the brightest that keeps its hue.
 
 <Demo data={demos.colors} />
 
-## Animations
+An object sets the colors state by state. A state that is not there keeps its palette.
 
-Add visual feedback with built-in animations. The component supports multiple animation types:
+<Demo data={demos.stateColors} />
 
-- **pulse**: Smooth pulsing effect (default)
-- **flash**: Quick flashing
-- **breathe**: Slow breathing effect
-- **blink**: Regular blinking
-- **glow**: Glowing effect with increased intensity
+## Size
 
-<Demo data={demos.animations} />
+`size` is the side of the layout box: a key from `xs` to `xl`, a number of pixels or any CSS length. The halo and the ripples go out of the box, by 30% of its size on each side, and never move the layout: leave them that room.
 
-## Labels
+<Demo data={demos.sizes} />
 
-Add descriptive labels to your LED indicators with full customization support:
+An object with breakpoints is written as CSS media queries, with no render when the window is resized:
+
+<Demo data={demos.responsive} />
+
+## In an interface
+
+The orb is a `span`, so it can stay in a line of text, in a button or in the section of an input.
+
+<Demo data={demos.chat} />
+
+## Cost
+
+All the orbs of a page share one WebGL context and one animation loop: one for the assistant or a hundred in a list, it is one context either way. An orb off screen, a stopped one (`speed={0}`), a hidden tab and reduced motion cost no frame at all. On a machine that cannot keep up the drawing first loses density, then goes over to CSS.
+
+The CSS drawing is in the page from the server, with the right state and the right colors. It also stays where there is no WebGL, and in forced colors, where it becomes a line drawing in the color of the text.
+
+## Accessibility
+
+- Most orbs stand next to words that say the same thing, so by default a screen reader does not find them. With `aria-label` the orb is a picture with that name.
+- `labels` says the state when it changes, once it has held for half a second. A state without a label is silent. Leave `speaking` out: the voice says it, and an announcement would talk over it.
+- With `prefers-reduced-motion` the orb is one still picture for each state, and it ignores the level.
+- `Orb.Button` is a native button with `aria-pressed`. Its name must stay the same in every state, and it is required: the button has no words. The area to touch is never under 44 pixels.
+- Holding is never needed: Enter, a screen reader and a voice command open the talk with one press and close it with the next, in every mode.
 
 <Demo data={demos.labels} />
 
-The `label` prop accepts any React node, allowing you to use custom components like badges, icons, or formatted text. Use `labelPosition` to control whether the label appears on the left or right side of the LED.
-
 ## Styles API
 
-`Led` supports [Styles API](https://mantine.dev/styles/styles-api/), you can add styles to any inner element of the component with `classNames` prop. Follow [Styles API](https://mantine.dev/styles/styles-api/) documentation to learn more.
-
-You can customize the appearance of the `Led` component using the Styles API. This allows you to modify styles for various parts of the component, such as the root, led, and label.
+`Orb` supports [Styles API](https://mantine.dev/styles/styles-api/), you can add styles to any inner element of the component with `classNames` prop. Follow [Styles API](https://mantine.dev/styles/styles-api/) documentation to learn more.
 
 <Demo data={demos.stylesApi} />
 
-## Use Cases
-
-### System Status Panel
-
-Monitor multiple system components with organized LED indicators:
-
-<Demo data={demos.statusPanel} />
-
-### DEFCON Alert System
-
-A fun example showing how to build a DEFCON (Defense Readiness Condition) alert system with animated LEDs:
-
-<Demo data={demos.defcon} />
+`--orb-size-xs` to `--orb-size-xl` change the scale of the sizes, for the page or for a part of it.

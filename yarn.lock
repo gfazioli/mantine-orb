@@ -1232,14 +1232,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gfazioli/mantine-led@workspace:*, @gfazioli/mantine-led@workspace:package":
-  version: 0.0.0-use.local
-  resolution: "@gfazioli/mantine-led@workspace:package"
+"@gfazioli/mantine-audio@npm:^1.1.14":
+  version: 1.1.14
+  resolution: "@gfazioli/mantine-audio@npm:1.1.14"
   peerDependencies:
     "@mantine/core": ">=9.0.0"
     "@mantine/hooks": ">=9.0.0"
+    "@tabler/icons-react": ">=3.0.0"
     react: ^18.x || ^19.x
     react-dom: ^18.x || ^19.x
+  checksum: 10c0/1ae8dc77abcbb6c2af90715bbc17a93751232c44b791b422c1b1d8450cd69d8865581ca988b80f8e5ee47b82917dad269721ec262f8c601e8d0626ea11a90960
+  languageName: node
+  linkType: hard
+
+"@gfazioli/mantine-orb@workspace:*, @gfazioli/mantine-orb@workspace:package":
+  version: 0.0.0-use.local
+  resolution: "@gfazioli/mantine-orb@workspace:package"
+  peerDependencies:
+    "@mantine/core": ">=9.0.0"
+    "@mantine/hooks": ">=9.0.0"
+    react: ^19.x
+    react-dom: ^19.x
   languageName: unknown
   linkType: soft
 
@@ -1950,24 +1963,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mantine/code-highlight@npm:9.9.0":
-  version: 9.9.0
-  resolution: "@mantine/code-highlight@npm:9.9.0"
+"@mantine/code-highlight@npm:9.9.1":
+  version: 9.9.1
+  resolution: "@mantine/code-highlight@npm:9.9.1"
   dependencies:
     clsx: "npm:^2.1.1"
     diff: "npm:^9.0.0"
   peerDependencies:
-    "@mantine/core": 9.9.0
-    "@mantine/hooks": 9.9.0
+    "@mantine/core": 9.9.1
+    "@mantine/hooks": 9.9.1
     react: ^19.2.0
     react-dom: ^19.2.0
-  checksum: 10c0/69faacf1ad32604272b8cc22ecb0aac4df22fc7ca483fe9e5c79be457e3307177a3172ba93621c8912c7e3ec6f26a24901be981e7f61bad0390696172e82c7e6
+  checksum: 10c0/c04f7e1a536b77996c2d1e5dea78f48260d949ce3f679edca81a3a0a29774e808523a7997ee35df260f1d128e28997fd13b7037c918af359de36508d0e9f1fcf
   languageName: node
   linkType: hard
 
-"@mantine/core@npm:9.9.0":
-  version: 9.9.0
-  resolution: "@mantine/core@npm:9.9.0"
+"@mantine/core@npm:9.9.1":
+  version: 9.9.1
+  resolution: "@mantine/core@npm:9.9.1"
   dependencies:
     "@floating-ui/react": "npm:^0.27.20"
     clsx: "npm:^2.1.1"
@@ -1975,19 +1988,20 @@ __metadata:
     react-remove-scroll: "npm:^2.7.2"
     type-fest: "npm:^5.10.0"
   peerDependencies:
-    "@mantine/hooks": 9.9.0
+    "@mantine/hooks": 9.9.1
     react: ^19.2.0
     react-dom: ^19.2.0
-  checksum: 10c0/cdba3fb23578a1524eb13aeb3c494e89b360265a9b40c05e8c34a5b429b4a8737a6a88c62c76448ae9137bee869896f0ab1a4dfe5e2aac700653637389a0df48
+  checksum: 10c0/4dca3a1f16e02f1d30b671c031e382e871ad12b1b50fdea11fece817939e9123151e8194783cb2786cdd671f5f2169e53570a91c6f54c028cc35138fea772281
   languageName: node
   linkType: hard
 
-"@mantine/hooks@npm:9.9.0":
-  version: 9.9.0
-  resolution: "@mantine/hooks@npm:9.9.0"
+"@mantine/hooks@npm:9.9.1":
+  version: 9.9.1
+  resolution: "@mantine/hooks@npm:9.9.1"
   peerDependencies:
     react: ^19.2.0
-  checksum: 10c0/f743d0a2aceac18721265784ec68873e8b2af46e1511f14fc43c7d93f804ddda41dc50353bd20dbda13e0298f13b63681a66f4bba3e3b3687df5eb1d587b39dd
+    react-dom: ^19.2.0
+  checksum: 10c0/cca1bcaa9e0c472e4cbe33630340b06f3bb654d918182821a007cd438f15d3e51362d678380e5499ae4da26bd9f8d5584491a147fbe8406186377bcb12781a96
   languageName: node
   linkType: hard
 
@@ -5950,10 +5964,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "extension-template-docs@workspace:docs"
   dependencies:
-    "@gfazioli/mantine-led": "workspace:*"
-    "@mantine/code-highlight": "npm:9.9.0"
-    "@mantine/core": "npm:9.9.0"
-    "@mantine/hooks": "npm:9.9.0"
+    "@gfazioli/mantine-audio": "npm:^1.1.14"
+    "@gfazioli/mantine-orb": "workspace:*"
+    "@mantine/code-highlight": "npm:9.9.1"
+    "@mantine/core": "npm:9.9.1"
+    "@mantine/hooks": "npm:9.9.1"
     "@mantinex/demo": "npm:^2.0.0"
     "@mantinex/dev-icons": "npm:^2.0.0"
     "@mantinex/mantine-header": "npm:^2.0.0"
@@ -8011,8 +8026,8 @@ __metadata:
   resolution: "m-90d2bb8@workspace:."
   dependencies:
     "@mantine-tests/core": "npm:^2.1.0"
-    "@mantine/core": "npm:9.9.0"
-    "@mantine/hooks": "npm:9.9.0"
+    "@mantine/core": "npm:9.9.1"
+    "@mantine/hooks": "npm:9.9.1"
     "@rollup/plugin-node-resolve": "npm:^16.0.3"
     "@rollup/plugin-replace": "npm:^6.0.3"
     "@storybook/addon-themes": "npm:^10.6.10"

@@ -25,12 +25,12 @@ export interface PackageData {
 }
 
 export const PACKAGE_DATA: PackageData = {
-  packageName: '@gfazioli/mantine-led',
+  packageName: '@gfazioli/mantine-orb',
   packageDescription:
-    'A highly customizable LED indicator component for React applications built with Mantine. Provides visual feedback for status indicators with support for colors, sizes, animations, and controlled states.',
-  mdxFileUrl: 'https://github.com/gfazioli/mantine-led/blob/master/docs/docs.mdx',
-  repositoryUrl: 'https://github.com/gfazioli/mantine-led',
-  licenseUrl: 'https://github.com/gfazioli/mantine-led/blob/master/LICENSE',
+    'The face of a voice or AI feature: a fluid sphere that listens, thinks and speaks, with colors from your Mantine theme.',
+  mdxFileUrl: 'https://github.com/gfazioli/mantine-orb/blob/master/docs/docs.mdx',
+  repositoryUrl: 'https://github.com/gfazioli/mantine-orb',
+  licenseUrl: 'https://github.com/gfazioli/mantine-orb/blob/master/LICENSE',
   author: {
     name: 'Giovambattista Fazioli',
     githubUsername: 'gfazioli',

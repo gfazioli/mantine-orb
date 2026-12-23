@@ -29,6 +29,8 @@ const nextConfig = {
   // working tree and `release.ts` then aborts with "Working directory is not clean".
   // Gated on this flag in next/dist/server/lib/start-server.js.
   agentRules: false,
+  // Since 16.5 the upgrade reminders write the same file through a flag of their own.
+  experimental: { agentUpgrade: false },
   output: 'export',
   basePath: process.env.NODE_ENV === 'production' ? `/${repository}` : undefined,
   pageExtensions: ['ts', 'tsx', 'mdx'],

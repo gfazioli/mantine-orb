@@ -5,7 +5,8 @@ import '@mantinex/demo/styles.css';
 import '@mantinex/mantine-header/styles.css';
 import '@mantinex/mantine-logo/styles.css';
 // Component
-import '@gfazioli/mantine-led/styles.css';
+import '@gfazioli/mantine-audio/styles.css';
+import '@gfazioli/mantine-orb/styles.css';
 import { CodeHighlightAdapterProvider, createShikiAdapter } from '@mantine/code-highlight';
 import { MantineProvider } from '@mantine/core';
 import { AppProps } from 'next/app';
@@ -15,7 +16,7 @@ import { Footer } from '../components/Footer';
 import { PACKAGE_DATA } from '../data';
 import { theme } from '../theme';
 
-// Absolute URL of the deployed docs site (e.g. https://gfazioli.github.io/mantine-led/).
+// Absolute URL of the deployed docs site (e.g. https://gfazioli.github.io/mantine-orb/).
 // Set at build time by docs/next.config.mjs from the package.json `repository` field.
 // Falls back to the homepage in PACKAGE_DATA so dev-mode SSR doesn't render an empty URL.
 const HOMEPAGE = (process.env.DOCS_HOMEPAGE || `${PACKAGE_DATA.repositoryUrl}/`).replace(
