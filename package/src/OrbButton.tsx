@@ -153,7 +153,7 @@ export const OrbButton = factory<OrbButtonFactory>((_props) => {
         // Never `focus()` on the press: Safari answers with a blur, which ends it.
         tabIndex={0}
         // Escape ends the talk, not the Modal around it, which listens before any handler here.
-        data-mantine-stop-propagation={talk.pressed || undefined}
+        data-mantine-stop-propagation={talk.pressed || talk.held || undefined}
         {...getStyles('root', { className: responsiveClassName })}
         disabled={disabled}
         mod={[{ held: talk.held, mode }, mod]}

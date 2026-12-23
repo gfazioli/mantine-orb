@@ -14,6 +14,7 @@ let allowed = true;
 class FakeAnalyser {
   fftSize = 2048;
   amplitude = 0;
+  constructor(readonly context: { state: string } = { state: 'running' }) {}
   getFloatTimeDomainData(samples: Float32Array) {
     samples.fill(this.amplitude);
   }
@@ -57,7 +58,7 @@ class FakeContext extends EventTarget {
     this.state = 'closed';
   });
   createAnalyser() {
-    const analyser = new FakeAnalyser();
+    const analyser = new FakeAnalyser(this);
     this.analysers.push(analyser);
     return analyser;
   }
@@ -228,8 +229,13 @@ describe('useAudioLevel', () => {
     const stream = createStream();
     const { result, unmount } = renderHook(() => useAudioLevel(stream));
     await settle();
+    contexts[0].analysers[0].amplitude = LOUD;
+    now += 1000;
+    expect(result.current.level.get()).toBeCloseTo(1, 5);
     act(() => contexts[0].change('interrupted'));
     expect(result.current.status).toBe('suspended');
+    now += 5000;
+    expect(result.current.level.get()).toBe(0);
     document.dispatchEvent(new Event('pointerdown'));
     await settle();
     expect(result.current.status).toBe('running');
@@ -267,6 +273,22 @@ describe('useAudioLevel', () => {
     context.analysers[1].amplitude = LOUD;
     now += 1000;
     expect(second.result.current.level.get()).toBeCloseTo(1, 5);
+  });
+
+  it('starts the sound of an element again at the next press, and never closes it', async () => {
+    const audio = createAudio(`${window.location.origin}/voice.mp3`);
+    const { result, unmount } = renderHook(() => useAudioLevel(audio));
+    await settle();
+    act(() => contexts[0].change('interrupted'));
+    expect(result.current.status).toBe('suspended');
+    document.dispatchEvent(new Event('pointerdown'));
+    await settle();
+    expect(result.current.status).toBe('running');
+    unmount();
+    expect(contexts[0].close).not.toHaveBeenCalled();
+    contexts[0].resume.mockClear();
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(contexts[0].resume).not.toHaveBeenCalled();
   });
 
   it('serves two hooks that wait for the same element', async () => {
