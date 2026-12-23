@@ -1,6 +1,6 @@
 {
   "name": "@gfazioli/mantine-orb",
-  "version": "0.9.3",
+  "version": "1.0.0",
   "description": "The face of a voice or AI feature: a fluid sphere that listens, thinks and speaks, with colors from your Mantine theme.",
   "homepage": "https://gfazioli.github.io/mantine-orb/",
   "packageManager": "yarn@4.0.1",
