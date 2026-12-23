@@ -65,20 +65,47 @@ import '@gfazioli/mantine-orb/styles.css';
 ## Usage
 
 ```tsx
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Orb, useAudioLevel } from '@gfazioli/mantine-orb';
 
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
 function Demo() {
+  const [talking, setTalking] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const { level } = useAudioLevel(stream);
 
   // Your app opens the microphone, and closes it: the hook only listens.
-  const talk = async (pressed: boolean) => {
-    stream?.getTracks().forEach((track) => track.stop());
-    setStream(pressed ? await navigator.mediaDevices.getUserMedia({ audio: true }) : null);
-  };
+  useEffect(() => {
+    if (!talking) {
+      return undefined;
+    }
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => active && setStream(opened),
+      () => active && setTalking(false)
+    );
+    return () => {
+      active = false;
+      setStream(null);
+      opening.then(
+        (opened) => opened.getTracks().forEach((track) => track.stop()),
+        () => {}
+      );
+    };
+  }, [talking]);
 
-  return <Orb.Button mode="toggle" level={level} size="lg" aria-label="Talk" onPressedChange={talk} />;
+  return (
+    <Orb.Button
+      pressed={talking}
+      onPressedChange={setTalking}
+      level={level}
+      size="lg"
+      aria-label="Talk"
+    />
+  );
 }
 ```
 

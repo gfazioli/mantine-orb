@@ -113,6 +113,7 @@ export function PressToTalk() {
 }
 
 export function Microphone() {
+  const [open, setOpen] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const { level, status, error } = useAudioLevel(stream);
   const meter = useRef<HTMLDivElement>(null);
@@ -122,14 +123,25 @@ export function Microphone() {
     [level]
   );
 
-  const toggle = async () => {
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      setStream(null);
-    } else {
-      setStream(await navigator.mediaDevices.getUserMedia({ audio: true }));
+  useEffect(() => {
+    if (!open) {
+      return undefined;
     }
-  };
+    let active = true;
+    const opening = navigator.mediaDevices.getUserMedia({ audio: true });
+    opening.then(
+      (opened) => active && setStream(opened),
+      () => active && setOpen(false)
+    );
+    return () => {
+      active = false;
+      setStream(null);
+      opening.then(
+        (opened) => opened.getTracks().forEach((track) => track.stop()),
+        () => {}
+      );
+    };
+  }, [open]);
 
   return (
     <Stack p={80} align="center" gap={60}>
@@ -137,7 +149,7 @@ export function Microphone() {
       <div style={{ width: 200, height: 8, background: 'gray' }}>
         <div ref={meter} style={{ height: 8, background: 'teal', transformOrigin: 'left' }} />
       </div>
-      <Button onClick={toggle}>{stream ? 'Stop' : 'Use my microphone'}</Button>
+      <Button onClick={() => setOpen(!open)}>{open ? 'Stop' : 'Use my microphone'}</Button>
       <Text data-status>
         {status} {error}
       </Text>

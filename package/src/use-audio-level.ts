@@ -15,7 +15,7 @@ export interface UseAudioLevelReturnValue {
   /** Pass it to `level`: it keeps its identity, and reading it renders nothing */
   level: OrbLevel;
 
-  /** `suspended` until the page may use sound, `running` when the level is live */
+  /** `suspended` while the page may not use sound, `running` when the level is live */
   status: AudioLevelStatus;
 
   /** Why there is no level, when `status` is `error` */

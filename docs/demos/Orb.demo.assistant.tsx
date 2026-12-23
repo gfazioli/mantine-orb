@@ -18,6 +18,9 @@ const words = {
   speaking: 'This is where your answer goes',
 };
 
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
 function Demo() {
   const [talking, setTalking] = useState(false);
   const [answer, setAnswer] = useState<'thinking' | 'speaking'>();
@@ -29,9 +32,14 @@ function Demo() {
     if (!talking) {
       return undefined;
     }
-    const opening = navigator.mediaDevices.getUserMedia({ audio: true });
-    opening.then(setStream, () => {});
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => active && setStream(opened),
+      () => {}
+    );
     return () => {
+      active = false;
       setStream(null);
       opening.then(
         (opened) => opened.getTracks().forEach((track) => track.stop()),
@@ -82,6 +90,9 @@ const words = {
   speaking: 'This is where your answer goes',
 };
 
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
 function Demo() {
   const [talking, setTalking] = useState(false);
   const [answer, setAnswer] = useState<'thinking' | 'speaking'>();
@@ -93,9 +104,14 @@ function Demo() {
     if (!talking) {
       return undefined;
     }
-    const opening = navigator.mediaDevices.getUserMedia({ audio: true });
-    opening.then(setStream, () => {});
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => active && setStream(opened),
+      () => {}
+    );
     return () => {
+      active = false;
       setStream(null);
       opening.then(
         (opened) => opened.getTracks().forEach((track) => track.stop()),

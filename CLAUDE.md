@@ -64,7 +64,11 @@ The `next.config.mjs` dynamically sets `basePath` from the repository field in `
 - A media element can have one `MediaElementAudioSourceNode` in its life, and without `crossorigin` the graph makes it silent. Hence the graph kept for each element, and the element taken only while it plays.
 - `level` is read once a frame with `get()`: a state for it would render the page sixty times a second.
 - `speed={0}` from the first render is the pose of the state; `speed` that becomes `0` stops where it is.
-- `Orb.Button`: Enter, a screen reader and a voice command are a click with no press before it. That is how they are told from a pointer.
+- `Orb.Button`: Enter, a screen reader and a voice command are a click with no press before it, or one whose `detail` is 0. That is how they are told from a pointer. VoiceOver on iOS and TalkBack send a press as well: `isScreenReaderTap` drops it.
+- `Orb.Button` has a `tabindex` because Safari focuses a button on a click only with one, and Escape goes to what has the focus. Never call `focus()` on the press: Safari answers with a blur, which ends it.
+- An app may grant `pressed` after the press is over, as with the permission for the microphone: `granted` in `Hold` tells "not yet" from "ended by the app".
+- In a demo the microphone is opened in an effect, never in a click: the effect also closes it when the demo leaves the page, and when the permission comes too late.
+- React passes the pointer events of a disabled button on, unlike its mouse events.
 - `docs/demos`: `_voice.source.ts` is the code tab of `_voice.ts`; a test keeps the two equal.
 
 ## Testing

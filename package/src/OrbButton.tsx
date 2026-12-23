@@ -149,6 +149,11 @@ export const OrbButton = factory<OrbButtonFactory>((_props) => {
       />
       <UnstyledButton
         aria-pressed={talk.pressed}
+        // Safari focuses a button on a click only with a tabindex, and Escape goes to what has the focus.
+        // Never `focus()` on the press: Safari answers with a blur, which ends it.
+        tabIndex={0}
+        // Escape ends the talk, not the Modal around it, which listens before any handler here.
+        data-mantine-stop-propagation={talk.pressed || undefined}
         {...getStyles('root', { className: responsiveClassName })}
         disabled={disabled}
         mod={[{ held: talk.held, mode }, mod]}

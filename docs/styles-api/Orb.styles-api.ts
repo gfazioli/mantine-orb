@@ -16,6 +16,7 @@ export const OrbStylesApi: StylesApiData<OrbFactory> = {
       '--orb-color-2': 'Main color of the state',
       '--orb-color-3': 'Light color of the state',
       '--orb-glow': 'Strength of the halo in the CSS drawing',
+      '--orb-speed': 'Speed of the CSS drawing',
     },
   },
 
