@@ -1,0 +1,1347 @@
+# @gfazioli/mantine-orb
+
+> The face of a voice or AI feature: a fluid sphere that listens, thinks and speaks, with colors from your Mantine theme.
+
+- Version: 1.0.1
+- Install: `npm install @gfazioli/mantine-orb`
+- Import: `import { Orb } from '@gfazioli/mantine-orb';`
+- Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-orb/styles.css';`
+- Requires: @mantine/core >=9.0.0, @mantine/hooks >=9.0.0, react ^19.x, react-dom ^19.x
+- Documentation: https://gfazioli.github.io/mantine-orb/
+- Source: https://github.com/gfazioli/mantine-orb
+
+## Installation
+
+```bash
+npm install @gfazioli/mantine-orb
+```
+
+After installation import package styles at the root of your application:
+
+```tsx
+import '@gfazioli/mantine-orb/styles.css';
+```
+
+You can import styles within a layer `@layer mantine-orb` by importing `@gfazioli/mantine-orb/styles.layer.css` file.
+
+```tsx
+import '@gfazioli/mantine-orb/styles.layer.css';
+```
+
+## Comparison with Mantine Loader
+
+Mantine has no component like this one. The nearest is [Loader](https://mantine.dev/core/loader/), and for a plain wait it is the right one. `Orb` is for a conversation: it shows which of four moments it is in, and it moves with the voice.
+
+| Capability | Orb | Loader |
+| --- | --- | --- |
+| **Four states**: idle, listening, thinking and speaking, each with its colors and its motion. Loader says that something is loading | Yes | No |
+| **Follows a voice**: level takes a number, or the level of useAudioLevel for a microphone, a media element or an analyser | Yes | No |
+| **More than one figure**: Orb: fluid, rings and particles. Loader: oval, bars and dots | Yes | Yes |
+| **A figure of your own**: Loader takes any component in its loaders prop | No | Yes |
+| **More than one color**: One to three colors, also state by state. Loader has one | Yes | No |
+| **A still picture for reduced motion**: Loader has no rule for prefers-reduced-motion | Yes | No |
+| **A button to talk**: Orb.Button: hold to talk, or press once | Yes | No |
+| **Built into other components**: The loading prop of Button and ActionIcon, and LoadingOverlay | No | Yes |
+| **Moves with no JavaScript**: Loader is CSS. Orb is WebGL: before its first frame, and where WebGL is missing, it is a CSS drawing | No | Yes |
+
+## Usage
+
+`state` says what the assistant is doing, `level` how loud the voice is. Everything else has a default.
+
+`Demo.tsx`:
+
+```tsx
+import { Orb, useAudioLevel, type OrbState } from '@gfazioli/mantine-orb';
+import { Button, Group, SegmentedControl, Stack, Text } from '@mantine/core';
+import { useReducedMotion } from '@mantine/hooks';
+import { IconMicrophone, IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { speak } from './voice';
+
+const STATES: OrbState[] = ['idle', 'listening', 'thinking', 'speaking'];
+
+const LINES = {
+  idle: speak('Tap the orb, or just start talking.'),
+  listening: speak('What changed in the last release?'),
+  thinking: speak('Reading the changelog.'),
+  speaking: speak('Three new charts, a faster table, and a dark theme that follows the system.'),
+};
+
+/** The last second of the level, read frame by frame: nothing here renders. */
+function Meter({ level }: { level: { get: () => number } }) {
+  const bars = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const history = Array<number>(28).fill(0);
+    let request = requestAnimationFrame(function draw() {
+      history.push(level.get());
+      history.shift();
+      history.forEach((value, i) => {
+        (bars.current!.children[i] as HTMLElement).style.transform = `scaleY(${0.06 + value})`;
+      });
+      request = requestAnimationFrame(draw);
+    });
+    return () => cancelAnimationFrame(request);
+  }, [level]);
+
+  return (
+    <Group ref={bars} gap={3} h={32} aria-hidden>
+      {Array.from({ length: 28 }, (_, i) => (
+        <div
+          key={i}
+          style={{
+            width: 4,
+            height: 32,
+            borderRadius: 2,
+            background: 'var(--mantine-color-dimmed)',
+          }}
+        />
+      ))}
+    </Group>
+  );
+}
+
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
+function Demo() {
+  const still = useReducedMotion();
+  const [state, setState] = useState<OrbState>('idle');
+  const [playing, setPlaying] = useState(true);
+  const [said, setSaid] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [problem, setProblem] = useState('');
+  const microphone = useAudioLevel(stream);
+  const line = LINES[state];
+
+  const start = useRef(-Infinity);
+
+  // The level of the script: one object for each line, and no render while it moves.
+  const script = useMemo(
+    () => ({ get: () => line.levelAt((performance.now() - start.current) / 1000) }),
+    [line]
+  );
+
+  useEffect(() => {
+    setSaid(0);
+    if (!playing || still || stream) {
+      start.current = -Infinity; // nobody is speaking
+      setSaid(line.words.length);
+      return undefined;
+    }
+    start.current = performance.now();
+    const timers = line.words.map(({ at }, i) => setTimeout(() => setSaid(i + 1), at * 1000));
+    const next = STATES[(STATES.indexOf(state) + 1) % STATES.length];
+    timers.push(setTimeout(() => setState(next), line.duration * 1000));
+    return () => timers.forEach(clearTimeout);
+  }, [line, playing, state, still, stream]);
+
+  // Closed by the button, and when the component leaves the page, even before the permission comes.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => {
+        if (active) {
+          setProblem('');
+          setState('listening');
+          setStream(opened);
+        }
+      },
+      () => {
+        if (active) {
+          setProblem('The browser gave no microphone: the script goes on.');
+          setOpen(false);
+        }
+      }
+    );
+    return () => {
+      active = false;
+      setStream(null);
+      setState('idle');
+      opening.then(
+        (opened) => opened.getTracks().forEach((track) => track.stop()),
+        () => {}
+      );
+    };
+  }, [open]);
+
+  const level = stream ? microphone.level : script;
+
+  return (
+    <Stack align="center" gap="xl" pt={48}>
+      <Orb
+        state={state}
+        level={level}
+        size={{ base: 'lg', sm: 'xl' }}
+        speed={playing || stream ? 1 : 0}
+      />
+      <Meter level={level} />
+      <Text ta="center" size="lg" mih="3.2em" maw={420}>
+        {stream
+          ? 'This is your voice. Nothing is recorded or sent.'
+          : line.words.map(({ word }, i) => (
+              <span key={i} style={{ opacity: i < said ? 1 : 0.3, transition: 'opacity 200ms' }}>
+                {word}{' '}
+              </span>
+            ))}
+      </Text>
+      <Group justify="center">
+        <SegmentedControl
+          aria-label="State"
+          data={STATES}
+          value={state}
+          onChange={(value) => setState(value as OrbState)}
+        />
+        <Button
+          variant="default"
+          disabled={Boolean(stream)}
+          leftSection={playing ? <IconPlayerPause size={16} /> : <IconPlayerPlay size={16} />}
+          onClick={() => setPlaying((value) => !value)}
+        >
+          {playing ? 'Pause' : 'Play'}
+        </Button>
+        <Button
+          variant="default"
+          leftSection={<IconMicrophone size={16} />}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Close the microphone' : 'Use my microphone'}
+        </Button>
+      </Group>
+      <Text size="sm" c="dimmed" role="status">
+        {problem}
+      </Text>
+    </Stack>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+## Video tutorial
+
+[Add an orb to your voice assistant](https://www.youtube.com/watch?v=UyVJ8I4_5yc): Install Orb, put it on the page of a voice assistant that helps people bake bread, give it the state so that a ring, an arc and waves tell what the assistant is doing, make it follow the microphone and then the spoken answer with useAudioLevel, turn it into the button to talk, held or pressed once, throw a question away with Escape, and change its figure and its colors.
+
+## Props
+
+```tsx
+import { Orb } from '@gfazioli/mantine-orb';
+
+function Demo() {
+  return <Orb state="listening" size="lg" level={0.4} />;
+}
+```
+
+## States
+
+`listening` and `speaking` follow the level; `idle` and `thinking` move by themselves and ignore it. A change of state is one motion with no cut, however fast the states follow each other.
+
+`Demo.tsx`:
+
+```tsx
+import { Orb, type OrbState } from '@gfazioli/mantine-orb';
+import { SimpleGrid, Stack, Text } from '@mantine/core';
+import { voice } from './voice';
+
+const moments: { state: OrbState; when: string }[] = [
+  { state: 'idle', when: 'Ready, and nothing is happening' },
+  { state: 'listening', when: 'The microphone is open' },
+  { state: 'thinking', when: 'The answer is on its way' },
+  { state: 'speaking', when: 'The answer is being said or written' },
+];
+
+function Demo() {
+  return (
+    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xl" py="lg">
+      {moments.map(({ state, when }) => (
+        <Stack key={state} align="center" gap="xl">
+          <Orb state={state} level={voice} size={96} />
+          <Text ta="center" size="sm" c="dimmed">
+            <Text span inherit fw={600} c="bright" display="block">
+              {state}
+            </Text>
+            {when}
+          </Text>
+        </Stack>
+      ))}
+    </SimpleGrid>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+The signal around the orb also tells the states apart without colors: nothing for `idle`, a ring that draws in for `listening`, an arc that turns for `thinking`, rings that leave for `speaking`.
+
+## Variants
+
+`fluid` is a sphere of liquid light, `rings` are strands that braid, `particles` is a globe of dots. The four states mean the same in all three. The dots need room: use `particles` from 40 pixels up.
+
+`Demo.tsx`:
+
+```tsx
+import { Orb, type OrbState, type OrbVariant } from '@gfazioli/mantine-orb';
+import { SimpleGrid, Stack, Text } from '@mantine/core';
+import { voice } from './voice';
+
+const figures: OrbVariant[] = ['fluid', 'rings', 'particles'];
+const states: OrbState[] = ['idle', 'listening', 'thinking', 'speaking'];
+
+function Demo() {
+  return (
+    <Stack gap={48} py="lg">
+      {figures.map((variant) => (
+        <Stack key={variant} gap="lg">
+          <Text size="sm" fw={600}>
+            {variant}
+          </Text>
+          <SimpleGrid cols={{ base: 2, xs: 4 }} spacing={40} verticalSpacing={48}>
+            {states.map((state) => (
+              <Orb key={state} variant={variant} state={state} level={voice} size={96} mx="auto" />
+            ))}
+          </SimpleGrid>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+## Microphone
+
+`useAudioLevel` turns a sound into a `level`. Your app opens the microphone, with its own words and at its own time, and closes it: the hook only listens to the stream it is given, records nothing and plays nothing back.
+
+```tsx
+import { Orb, useAudioLevel } from '@gfazioli/mantine-orb';
+import { Button, Stack, Text } from '@mantine/core';
+import { useEffect, useState } from 'react';
+
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
+function Demo() {
+  const [open, setOpen] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [problem, setProblem] = useState('');
+  const { level } = useAudioLevel(stream);
+
+  // Closed by the button, and when the component leaves the page, even before the permission comes.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    setProblem('');
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => active && setStream(opened),
+      (error: Error) => {
+        if (active) {
+          setProblem(error.message);
+          setOpen(false);
+        }
+      }
+    );
+    return () => {
+      active = false;
+      setStream(null);
+      opening.then(
+        (opened) => opened.getTracks().forEach((track) => track.stop()),
+        () => {}
+      );
+    };
+  }, [open]);
+
+  return (
+    <Stack align="center" gap={48} pt="xl">
+      <Orb state={stream ? 'listening' : 'idle'} level={level} size="lg" />
+      <Button variant="default" onClick={() => setOpen(!open)}>
+        {open ? 'Close the microphone' : 'Open the microphone'}
+      </Button>
+      <Text size="sm" c="dimmed" role="status">
+        {problem}
+      </Text>
+    </Stack>
+  );
+}
+```
+
+The hook takes a `MediaStream`, an `<audio>` or `<video>` element, a ref to one, or an `AnalyserNode`, and returns `status` and `error` beside the level.
+
+- `status` is `suspended` while the browser waits for a press before it lets the page use sound. The hook goes on by itself at the next press or key.
+- An element from another origin needs the `crossorigin` attribute and a server that allows it. Without it the hook leaves the element alone, since measuring it would silence it, and `error` is `cross-origin`.
+- An element can be measured by one audio graph only. If a player already owns it, `error` is `in-use`: give the hook the analyser of that player.
+- `attack`, `release`, `minDecibels` and `maxDecibels` tune how the level follows the sound. The defaults suit a voice.
+
+## Player
+
+[Mantine Audio](https://gfazioli.github.io/mantine-audio/) has an analyser of its own. Give it to `useAudioLevel`, and the spectrum and the orb follow the same sound. The voice here is synthetic.
+
+```tsx
+import { Audio, useAudioContext } from '@gfazioli/mantine-audio';
+import { Orb, useAudioLevel } from '@gfazioli/mantine-orb';
+import { Group, Stack } from '@mantine/core';
+
+/** Inside the player, so that it can read the analyser of the player. */
+function Speaker() {
+  const { analyser, playing } = useAudioContext();
+  const { level } = useAudioLevel(analyser);
+  return <Orb state={playing ? 'speaking' : 'idle'} level={level} size="lg" m="xl" />;
+}
+
+function Demo() {
+  return (
+    <Audio src="/audio/voice.mp3" title="A synthetic voice" maw={440} mx="auto">
+      <Stack align="center" p="md">
+        <Speaker />
+        <Audio.Spectrum />
+        <Group wrap="nowrap" w="100%">
+          <Audio.PlayButton />
+          <Audio.Timeline style={{ flex: 1 }} />
+          <Audio.TimeDisplay />
+        </Group>
+      </Stack>
+    </Audio>
+  );
+}
+```
+
+## Level without a render
+
+`level` is an object that never changes, so passing it around renders nothing. `level.get()` reads it, `level.subscribe()` calls you after every frame in which it moved. An orb needs only `get`, so any object that has it is a level: the loudness that a voice server sends you, for example.
+
+```tsx
+import { useAudioLevel } from '@gfazioli/mantine-orb';
+import { Button, Stack, Text } from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
+
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
+function Demo() {
+  const [open, setOpen] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [problem, setProblem] = useState('');
+  const { level } = useAudioLevel(stream);
+  const bar = useRef<HTMLDivElement>(null);
+
+  // Called after every frame in which the level moved. The component renders only on a press.
+  useEffect(
+    () =>
+      level.subscribe((value) => {
+        bar.current!.style.transform = `scaleX(${value})`;
+      }),
+    [level]
+  );
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    setProblem('');
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => active && setStream(opened),
+      (error: Error) => {
+        if (active) {
+          setProblem(error.message);
+          setOpen(false);
+        }
+      }
+    );
+    return () => {
+      active = false;
+      setStream(null);
+      opening.then(
+        (opened) => opened.getTracks().forEach((track) => track.stop()),
+        () => {}
+      );
+    };
+  }, [open]);
+
+  return (
+    <Stack align="center">
+      <div
+        style={{
+          width: 260,
+          height: 8,
+          borderRadius: 4,
+          overflow: 'hidden',
+          background: 'var(--mantine-color-default-border)',
+        }}
+      >
+        <div
+          ref={bar}
+          style={{
+            height: '100%',
+            background: 'var(--mantine-color-teal-filled)',
+            transform: 'scaleX(0)',
+            transformOrigin: 'left',
+          }}
+        />
+      </div>
+      <Button variant="default" onClick={() => setOpen(!open)}>
+        {open ? 'Close the microphone' : 'Open the microphone'}
+      </Button>
+      <Text size="sm" c="dimmed" role="status">
+        {problem}
+      </Text>
+    </Stack>
+  );
+}
+```
+
+## Button
+
+`Orb.Button` is an orb to talk to. In `auto`, the default, people hold it and talk, or press it once and talk hands-free until the next press. `hold` works only while it is held, `toggle` only by presses.
+
+`Demo.tsx`:
+
+```tsx
+import { Orb, type OrbButtonMode } from '@gfazioli/mantine-orb';
+import { Code, Group, Stack, Text } from '@mantine/core';
+import { useState } from 'react';
+import { voice } from './voice';
+
+const modes: OrbButtonMode[] = ['auto', 'hold', 'toggle'];
+
+function Demo() {
+  const [last, setLast] = useState('press one');
+
+  return (
+    <Stack align="center" gap="xl" pt="xl">
+      <Group justify="center" gap={56}>
+        {modes.map((mode) => (
+          <Stack key={mode} align="center" gap="xl">
+            <Orb.Button
+              mode={mode}
+              level={voice}
+              size={88}
+              aria-label={`Talk, ${mode}`}
+              onPressedChange={(pressed, reason) =>
+                setLast(`${mode}: onPressedChange(${pressed}, '${reason}')`)
+              }
+            />
+            <Text size="sm">{mode}</Text>
+          </Stack>
+        ))}
+      </Group>
+      <Code>{last}</Code>
+    </Stack>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+`onPressedChange` also tells why. `cancel` means that the words should be thrown away: Escape, a gesture that the browser took over, or a button disabled halfway. Every other ending means that they should be sent.
+
+With a `pressed` of your own, the end of a press is told even while `pressed` is still `false`: the permission for the microphone may come after the finger is gone.
+
+| Reason | When |
+| --- | --- |
+| `pointer`, `keyboard` | A press starts the talk, with a pointer or with Space |
+| `latch` | The press was shorter than 300 ms, so the talk stays open. `pressed` was already `true` |
+| `toggle` | One press starts or ends the talk: `mode="toggle"`, Enter, a screen reader, a voice command, or the press that ends an open talk |
+| `release` | The end of a held press |
+| `blur` | The button, the window or the tab was left during a held press |
+| `cancel` | Escape, a gesture that the browser took over, or `disabled` |
+
+The button is `listening` while it is on and `idle` while it is off. Set `state` to show the rest of the conversation:
+
+`Demo.tsx`:
+
+```tsx
+import { Orb, useAudioLevel } from '@gfazioli/mantine-orb';
+import { Stack, Text } from '@mantine/core';
+import { useEffect, useState } from 'react';
+import { voice } from './voice';
+
+const words = {
+  idle: 'Hold to talk, or press once',
+  listening: 'Listening',
+  thinking: 'Thinking',
+  speaking: 'This is where your answer goes',
+};
+
+/** Rejected without a microphone, or without the permission. */
+const openMicrophone = async () => navigator.mediaDevices.getUserMedia({ audio: true });
+
+function Demo() {
+  const [talking, setTalking] = useState(false);
+  const [answer, setAnswer] = useState<'thinking' | 'speaking'>();
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const microphone = useAudioLevel(stream);
+
+  // The microphone is open while the button is on, and never longer.
+  useEffect(() => {
+    if (!talking) {
+      return undefined;
+    }
+    let active = true;
+    const opening = openMicrophone();
+    opening.then(
+      (opened) => active && setStream(opened),
+      () => {} // refused, the example goes on without your voice
+    );
+    return () => {
+      active = false;
+      setStream(null);
+      opening.then(
+        (opened) => opened.getTracks().forEach((track) => track.stop()),
+        () => {}
+      );
+    };
+  }, [talking]);
+
+  // Your request and your player go here.
+  useEffect(() => {
+    if (!answer) {
+      return undefined;
+    }
+    const thinking = answer === 'thinking';
+    const timer = setTimeout(
+      () => setAnswer(thinking ? 'speaking' : undefined),
+      thinking ? 2500 : 5000
+    );
+    return () => clearTimeout(timer);
+  }, [answer]);
+
+  const state = talking ? 'listening' : (answer ?? 'idle');
+
+  return (
+    <Stack align="center" gap={40} pt="xl">
+      <Orb.Button
+        state={state}
+        level={talking ? microphone.level : voice}
+        labels={{ listening: 'Listening', thinking: 'Thinking' }}
+        size="lg"
+        aria-label="Talk to the assistant"
+        onPressedChange={(pressed, reason) => {
+          setTalking(pressed);
+          // 'cancel' throws the words away, every other ending sends them.
+          setAnswer(pressed || reason === 'cancel' ? undefined : 'thinking');
+        }}
+      />
+      <Text c="dimmed">{words[state]}</Text>
+    </Stack>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+## Colors
+
+Each state has a palette, and `colors` replaces it with one, two or three colors: deep, main and light. With one color the other two are mixed from it, with two the main one is their mix. A color of the theme without a shade is its shade 5, the brightest that keeps its hue.
+
+A CSS variable works too. The orb reads its value when it mounts, when its own props, class or style change, and when the color scheme does: not when only the CSS around it changes.
+
+`Demo.tsx`:
+
+```tsx
+import { Orb } from '@gfazioli/mantine-orb';
+import { Code, SimpleGrid, Stack } from '@mantine/core';
+import { voice } from './voice';
+
+const lists = [
+  ['orange'],
+  ['violet.7', 'cyan.3'],
+  ['cyan.8', 'teal.5', 'lime.3'],
+  ['oklch(0.62 0.21 25)', 'oklch(0.88 0.12 90)'],
+];
+
+function Demo() {
+  return (
+    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xl" verticalSpacing={56} py="lg">
+      {lists.map((list) => (
+        <Stack key={list.join()} align="center" gap="xl">
+          <Orb state="speaking" level={voice} colors={list} size={96} />
+          <Code ta="center">{list.join(', ')}</Code>
+        </Stack>
+      ))}
+    </SimpleGrid>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+An object sets the colors state by state. A state that is not there keeps its palette.
+
+`Demo.tsx`:
+
+```tsx
+import { Orb, type OrbState } from '@gfazioli/mantine-orb';
+import { SegmentedControl, Stack } from '@mantine/core';
+import { useState } from 'react';
+import { voice } from './voice';
+
+function Demo() {
+  const [state, setState] = useState<OrbState>('idle');
+
+  return (
+    <Stack align="center" gap={48} pt="xl">
+      <Orb
+        state={state}
+        level={voice}
+        size="lg"
+        colors={{ idle: ['gray'], listening: ['red'], thinking: ['gray'] }}
+      />
+      <SegmentedControl
+        aria-label="State"
+        data={['idle', 'listening', 'thinking', 'speaking']}
+        value={state}
+        onChange={(value) => setState(value as OrbState)}
+      />
+    </Stack>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+## Size
+
+`size` is the side of the layout box: a key from `xs` to `xl`, a number of pixels or any CSS length. The halo and the ripples go out of the box, by 30% of its size on each side, and never move the layout: leave them that room.
+
+`Demo.tsx`:
+
+```tsx
+import { Orb } from '@gfazioli/mantine-orb';
+import { Group } from '@mantine/core';
+import { voice } from './voice';
+
+function Demo() {
+  return (
+    <Group justify="center" gap={72} py={56}>
+      <Orb size="xs" state="speaking" level={voice} />
+      <Orb size="sm" state="speaking" level={voice} />
+      <Orb size="md" state="speaking" level={voice} />
+      <Orb size="lg" state="speaking" level={voice} />
+      <Orb size="xl" state="speaking" level={voice} />
+    </Group>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+An object with breakpoints is written as CSS media queries, with no render when the window is resized:
+
+```tsx
+import { Orb } from '@gfazioli/mantine-orb';
+
+function Demo() {
+  return <Orb size={{ base: 'md', sm: 'lg', lg: 'xl' }} state="listening" level={0.4} m="xl" />;
+}
+```
+
+## In an interface
+
+The orb is a `span`, so it can stay in a line of text, in a button or in the section of an input.
+
+`Demo.tsx`:
+
+```tsx
+import { Orb } from '@gfazioli/mantine-orb';
+import { Button, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
+import { useState } from 'react';
+import { voice } from './voice';
+
+function Demo() {
+  const [asking, setAsking] = useState(false);
+  const [talking, setTalking] = useState(false);
+
+  return (
+    <Stack maw={420} mx="auto" gap="lg">
+      <Group wrap="nowrap" align="flex-start" gap="md">
+        <Orb size={28} state="speaking" level={voice} mt={6} />
+        <Paper withBorder px="md" py="xs" radius="md">
+          <Text size="sm">Three new charts, a faster table, and a dark theme that follows it.</Text>
+        </Paper>
+      </Group>
+
+      <Button
+        variant="default"
+        aria-busy={asking}
+        leftSection={<Orb size={18} state={asking ? 'thinking' : 'idle'} />}
+        onClick={() => setAsking((value) => !value)}
+      >
+        {asking ? 'Reading the changelog' : 'Ask the changelog'}
+      </Button>
+
+      <TextInput
+        aria-label="Message"
+        placeholder={talking ? 'Listening' : 'Write or talk'}
+        radius="xl"
+        size="md"
+        rightSectionWidth={46}
+        rightSection={
+          <Orb.Button size={26} level={voice} aria-label="Talk" onPressedChange={setTalking} />
+        }
+      />
+    </Stack>
+  );
+}
+```
+
+`voice.ts`:
+
+```tsx
+/** A sentence as syllables in time: a stand-in for a voice, so that no demo needs a microphone. */
+export function speak(text: string) {
+  const syllables: { at: number; length: number; strength: number }[] = [];
+  let time = 0.25;
+
+  const words = text.split(' ').map((word, w) => {
+    const at = time;
+    const count =
+      word
+        .toLowerCase()
+        .replace(/e\b/, '')
+        .match(/[aeiouy]+/g)?.length ?? 1;
+    for (let s = 0; s < count; s += 1) {
+      const chance = Math.abs(Math.sin(w * 5.1 + s * 2.3));
+      const length = 0.15 + 0.07 * chance;
+      syllables.push({ at: time, length, strength: (s ? 0.6 : 0.8) + 0.2 * chance });
+      time += length;
+    }
+    time += /[,.?]$/.test(word) ? 0.34 : 0.05;
+    return { word, at };
+  });
+
+  return {
+    words,
+    duration: time + 0.35,
+    levelAt: (seconds: number) =>
+      Math.max(
+        ...syllables.map(({ at, length, strength }) => {
+          const x = (seconds - at) / length - 0.3;
+          return strength * Math.exp(-((x / (x < 0 ? 0.24 : 0.62)) ** 2));
+        })
+      ),
+  };
+}
+
+/** The sentence over and over: anything with a `get` is a level. */
+function repeat(text: string) {
+  const { duration, levelAt } = speak(text);
+  return { get: () => levelAt((performance.now() / 1000) % duration) };
+}
+
+export const voice = repeat('Three new charts, a faster table, and a dark theme that follows it.');
+```
+
+## Cost
+
+All the orbs of a page share one WebGL context and one animation loop: one for the assistant or a hundred in a list, it is one context either way. An orb off screen, a stopped one (`speed={0}`), a hidden tab and reduced motion cost no frame at all. On a machine that cannot keep up the drawing first loses density, then goes over to CSS.
+
+The CSS drawing is in the page from the server, with the right state and the right colors. It also stays where there is no WebGL, and in forced colors, where it becomes a line drawing in the color of the text.
+
+## Accessibility
+
+- Most orbs stand next to words that say the same thing, so by default a screen reader does not find them. With `aria-label` the orb is a picture with that name.
+- `labels` says the state when it changes, once it has held for half a second. A state without a label is silent. Leave `speaking` out: the voice says it, and an announcement would talk over it.
+- With `prefers-reduced-motion` the orb is one still picture for each state, and it ignores the level.
+- `Orb.Button` is a native button with `aria-pressed`. Its name must stay the same in every state, and it is required: the button has no words. The area to touch is never under 44 pixels.
+- Holding is never needed: Enter, a screen reader and a voice command open the talk with one press and close it with the next, in every mode.
+
+```tsx
+import { Orb, type OrbState } from '@gfazioli/mantine-orb';
+import { SegmentedControl, Stack } from '@mantine/core';
+import { useState } from 'react';
+
+function Demo() {
+  const [state, setState] = useState<OrbState>('idle');
+
+  return (
+    <Stack align="center" gap={48} pt="xl">
+      <Orb
+        state={state}
+        size="lg"
+        aria-label="Assistant"
+        labels={{ listening: 'Listening', thinking: 'Thinking' }}
+      />
+      <SegmentedControl
+        aria-label="State"
+        data={['idle', 'listening', 'thinking', 'speaking']}
+        value={state}
+        onChange={(value) => setState(value as OrbState)}
+      />
+    </Stack>
+  );
+}
+```
+
+## Styles API
+
+`Orb` supports [Styles API](https://mantine.dev/styles/styles-api/), you can add styles to any inner element of the component with `classNames` prop. Follow [Styles API](https://mantine.dev/styles/styles-api/) documentation to learn more.
+
+```tsx
+import { Orb } from '@gfazioli/mantine-orb';
+
+function Demo() {
+  return <Orb state="listening" level={0.4} size="lg" m="xl" />;
+}
+```
+
+`--orb-size-xs` to `--orb-size-xl` change the scale of the sizes, for the page or for a part of it.
+
+## Props
+
+### Orb props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `colors` | `OrbColors` | - | One to three colors of the theme or CSS colors, or a list for each state. Each state has a palette of its own by default. |
+| `glow` | `number` | `1` | Strength of the halo, from `0` to `2`. |
+| `labels` | `Partial<Record<"idle" \| "listening" \| "thinking" \| "speaking", string>>` | - | What a screen reader says when the state changes. A state without a label is silent. |
+| `level` | `number \| Pick<OrbLevel, "get">` | `0` | The voice, from `0` to `1`: a number, or an object with a `get` method such as the `level` of `useAudioLevel`. Only `listening` and `speaking` follow it. |
+| `size` | `OrbSize` | `md` | Side of the layout box: a key of the scale, a CSS value, or an object with breakpoints. |
+| `speed` | `number` | `1` | Multiplies every movement; `0` is a still picture. |
+| `state` | `"idle" \| "listening" \| "thinking" \| "speaking"` | `idle` | What the assistant is doing. |
+| `variant` | `"fluid" \| "rings" \| "particles"` | `fluid` | The figure. |
+
+### OrbButton props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `colors` | `OrbColors` | - | One to three colors of the theme or CSS colors, or a list for each state. Each state has a palette of its own by default. |
+| `defaultPressed` | `boolean` | `false` | Whether the talk is open at first. |
+| `disabled` | `boolean` | - | Gray and still; a talk that was open is cancelled. |
+| `glow` | `number` | `1` | Strength of the halo, from `0` to `2`. |
+| `labels` | `Partial<Record<"idle" \| "listening" \| "thinking" \| "speaking", string>>` | - | What a screen reader says when the state changes. A state without a label is silent. |
+| `level` | `number \| Pick<OrbLevel, "get">` | `0` | The voice, from `0` to `1`: a number, or an object with a `get` method such as the `level` of `useAudioLevel`. Only `listening` and `speaking` follow it. |
+| `mode` | `"auto" \| "hold" \| "toggle"` | `auto` | `auto`: hold to talk, and a short press stays open until the next one. `hold`: only while held. `toggle`: a press starts, a press stops. |
+| `onPressedChange` | `(pressed: boolean, reason: OrbPressReason) => void` | - | Called when the talk opens or closes, with the reason. |
+| `pressed` | `boolean` | - | Whether the talk is open, controlled. |
+| `size` | `OrbSize` | `md` | Side of the layout box: a key of the scale, a CSS value, or an object with breakpoints. |
+| `speed` | `number` | `1` | Multiplies every movement; `0` is a still picture. |
+| `state` | `"idle" \| "listening" \| "thinking" \| "speaking"` | - | What the orb shows. By default `listening` while the talk is open, and `idle` while it is not. |
+| `variant` | `"fluid" \| "rings" \| "particles"` | `fluid` | The figure. |
+
+## Styles API reference
+
+### Orb Styles API reference
+
+**Orb selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Orb-root` | Root element, a square of the size asked for |
+| canvas | `.mantine-Orb-canvas` | The drawing, 1.6 times the root and out of flow, so that halo and ripples have room |
+| fallback | `.mantine-Orb-fallback` | The CSS drawing: before the first frame, without WebGL and in forced colors |
+| fallbackLayer | `.mantine-Orb-fallbackLayer` | One of the four layers of the CSS drawing |
+
+**Orb CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--orb-size` | Side of the root |
+| root | `--orb-color-1` | Deep color of the state |
+| root | `--orb-color-2` | Main color of the state |
+| root | `--orb-color-3` | Light color of the state |
+| root | `--orb-glow` | Strength of the halo in the CSS drawing |
+| root | `--orb-speed` | Speed of the CSS drawing |
+
+**Orb data attributes**
+
+| Selector | Attribute | Condition | Value |
+| --- | --- | --- | --- |
+| root | `data-state` | - | Value of the `state` prop |
+| root | `data-variant` | - | Value of the `variant` prop |
+| root | `data-frozen` | `speed` is `0` | - |
+| root | `data-ready` | The canvas has its first frame | - |
+| root | `data-css` | The CSS drawing is the final one | - |
+| root | `data-offscreen` | The orb is out of the viewport | - |
+
+### OrbButton Styles API reference
+
+**OrbButton selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-OrbButton-root` | Root element, the button |
+| orb | `.mantine-OrbButton-orb` | Root element of the orb inside |
+
+**OrbButton CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--orb-button-size` | Side of the button and of its orb |
+
+**OrbButton data attributes**
+
+| Selector | Attribute | Condition | Value |
+| --- | --- | --- | --- |
+| root | `data-mode` | - | Value of the `mode` prop |
+| root | `data-held` | A pointer or a key holds the button | - |
